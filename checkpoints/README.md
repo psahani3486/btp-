@@ -8,3 +8,4 @@ This folder holds trained Person Re-ID PyTorch models:
 - `phase6_domain_generalizable.pth` (Domain Generalizable Model)
 
 *(Note: `.pth` weight files exceed GitHub's 100 MB single-file limit and are stored in releases / Google Drive).*
+
