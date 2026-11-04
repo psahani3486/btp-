@@ -1,0 +1,38 @@
+# =============================================================================
+# Market-1501 configuration  (Phase 0)
+# All hyperparameters that matter for reproducibility live in config files,
+# never hard-coded in Python.
+# =============================================================================
+
+seed: 42                       # global random seed (Python/NumPy/PyTorch)
+
+dataset:
+  name: market1501
+  # Path is relative to the PROJECT ROOT (D:\BTP-1). utils/config.py resolves it
+  # to an absolute path, so you can run scripts from any working directory.
+  root: data/datasets/Market-1501-v15.09.15
+  # Standard Market-1501 sub-folder names. Only change these if your extracted
+  # archive uses a different layout.
+  train_dir:   bounding_box_train
+  query_dir:   query
+  gallery_dir: bounding_box_test
+
+input:
+  height: 256                  # standard Re-ID input size for Market-1501
+  width:  128
+  # ImageNet statistics: ResNet50 will be initialised from ImageNet-pretrained
+  # weights (Phase 1), so inputs must be normalised the same way it was trained.
+  pixel_mean: [0.485, 0.456, 0.406]
+  pixel_std:  [0.229, 0.224, 0.225]
+
+dataloader:
+  batch_size:  32              # conservative for 4 GB VRAM (RTX 3050 Laptop)
+  num_workers: 4               # Windows uses 'spawn'; scripts guard with __main__
+  pin_memory:  true
+
+augmentation:
+  # These are applied to the TRAIN split only. Query/gallery use a plain
+  # resize+normalise (no randomness) so evaluation is deterministic.
+  random_horizontal_flip: 0.5  # left/right flip probability
+  pad: 10                      # pad by 10px then random-crop back to (h, w)
+  random_erasing: 0.0          # OFF in Phase 0; revisit in a later phase

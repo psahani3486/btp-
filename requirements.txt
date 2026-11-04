@@ -1,0 +1,18 @@
+# Multi-Granular Domain-Generalizable Person Re-ID — dependencies
+#
+# NOTE: torch / torchvision are intentionally left UNPINNED here because the CUDA
+# build must match your machine. On this project they are already installed:
+#   torch==2.11.0+cu128   torchvision==0.26.0+cu128   (CUDA 12.8, RTX 3050)
+# If you set up a fresh environment, install the matching CUDA wheels from
+# https://pytorch.org/get-started/locally/ BEFORE installing the rest.
+
+torch>=2.1
+torchvision>=0.16
+numpy
+pillow
+opencv-python
+pandas
+matplotlib
+tqdm
+scikit-learn
+pyyaml

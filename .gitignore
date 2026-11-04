@@ -1,0 +1,35 @@
+# Python byte-code
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.env
+venv/
+env/
+
+# Large Datasets (Multi-Gigabyte surveillance datasets)
+archive/
+archive*/
+*.zip
+*.tar
+*.gz
+DukeMTMC-reID/
+Market-1501-v15.09.15/
+bounding_box_train/
+bounding_box_test/
+query/
+data/datasets/
+pairs.csv
+
+# Large Checkpoints (>100MB exceeds GitHub hard limit)
+checkpoints/*.pth
+!checkpoints/README.md
+
+# Caches and logs
+cache/
+*.log
+.pytest_cache/
+.DS_Store
+
+# Redundant duplicate folder
+BTP-1/
