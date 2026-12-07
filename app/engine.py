@@ -5,6 +5,7 @@ Handles model loading, gallery feature extraction & caching, and real-time query
 
 import os
 import glob
+import time
 import base64
 from io import BytesIO
 import numpy as np
@@ -67,30 +68,33 @@ class ReIDEngine:
     def _setup_gallery(self):
         print("[Engine] Setting up gallery index...")
         self.dm = DukeMTMC(self.duke_root, verbose=False)
-        
-        # Select representative gallery pool (250 images)
-        sample_q_pids = {pid for _, pid, _ in self.dm.query[:30]}
-        
+
+        # Ensure EVERY sample query PID shown in the UI has matching gallery images
+        sample_q_pids = {s["person_id"] for s in self.get_sample_queries(count=16)}
+
         selected_set = set()
         selected_gallery = []
-        
-        # Add matches for sample queries first
+        per_pid_counts = {}
+
+        # Add up to 15 gallery images for each of the 16 sample PIDs
         for item in self.dm.gallery:
-            if item[1] in sample_q_pids and len(selected_gallery) < 150:
+            pid = item[1]
+            if pid in sample_q_pids and per_pid_counts.get(pid, 0) < 15:
                 selected_gallery.append(item)
                 selected_set.add(item[0])
-                
-        # Fill up to 250 with diverse gallery distractors
+                per_pid_counts[pid] = per_pid_counts.get(pid, 0) + 1
+
+        # Fill up to 600 with diverse gallery distractors
         for item in self.dm.gallery:
-            if len(selected_gallery) >= 250:
+            if len(selected_gallery) >= 600:
                 break
             if item[0] not in selected_set:
                 selected_gallery.append(item)
                 selected_set.add(item[0])
-                
+
         self.gallery_items = selected_gallery
-        print(f"[Engine] Selected {len(self.gallery_items)} gallery candidates.")
-        
+        print(f"[Engine] Selected {len(self.gallery_items)} gallery candidates across {len(per_pid_counts)} sample PIDs.")
+
         # Extract features for current model
         self.gallery_cache = {}
         self._index_gallery_for_model(self.current_model_key)
@@ -99,10 +103,10 @@ class ReIDEngine:
     def _index_gallery_for_model(self, model_key):
         if model_key in self.gallery_cache:
             return
-            
+
         cache_dir = "cache"
         os.makedirs(cache_dir, exist_ok=True)
-        cache_file = os.path.join(cache_dir, f"gallery_{model_key}_{len(self.gallery_items)}.pt")
+        cache_file = os.path.join(cache_dir, f"gallery_{model_key}_v2_{len(self.gallery_items)}.pt")
         
         if os.path.exists(cache_file):
             print(f"[Engine] Loading cached gallery features for {model_key} from {cache_file}...")
@@ -196,6 +200,7 @@ class ReIDEngine:
         proc_b64 = f"data:image/jpeg;base64,{base64.b64encode(buffered.getvalue()).decode('utf-8')}"
 
         # Tensor transform
+        t_start = time.perf_counter()
         t_img = self.transform(proc_img).unsqueeze(0).to(self.device)
 
         # Forward pass
@@ -218,6 +223,7 @@ class ReIDEngine:
 
         top_indices_adaptive = np.argsort(-sims_adaptive)[:top_k]
         top_indices_fixed = np.argsort(-sims_fixed)[:top_k]
+        latency_ms = (time.perf_counter() - t_start) * 1000.0
 
         results_adaptive = []
         for rank, idx in enumerate(top_indices_adaptive):
@@ -258,4 +264,7 @@ class ReIDEngine:
             "top_matches": results_adaptive,
             "fixed_top1_comparison": fixed_top1,
             "model_used": model_key,
+            "latency_ms": round(latency_ms, 1),
+            "gallery_size": len(self.gallery_items),
+            "device": str(self.device).upper(),
         }

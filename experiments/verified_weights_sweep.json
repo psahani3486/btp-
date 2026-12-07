@@ -1,0 +1,36 @@
+{
+  "model": "phase6_domain_generalizable.pth",
+  "dataset": "DukeMTMC-reID (N=80 queries)",
+  "records": [
+    {
+      "bucket": "clean",
+      "rg": 0.2845,
+      "rl": 0.3522,
+      "rf": 0.3633
+    },
+    {
+      "bucket": "0-10%",
+      "rg": 0.2846,
+      "rl": 0.351,
+      "rf": 0.3644
+    },
+    {
+      "bucket": "10-30%",
+      "rg": 0.2771,
+      "rl": 0.3529,
+      "rf": 0.3701
+    },
+    {
+      "bucket": "30-50%",
+      "rg": 0.2518,
+      "rl": 0.3638,
+      "rf": 0.3844
+    },
+    {
+      "bucket": "50-70%",
+      "rg": 0.2154,
+      "rl": 0.3788,
+      "rf": 0.4058
+    }
+  ]
+}

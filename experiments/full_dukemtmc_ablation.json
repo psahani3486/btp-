@@ -1,0 +1,106 @@
+{
+  "source_train": "Market-1501",
+  "target_eval": "DukeMTMC-reID (2,228 query / 17,661 gallery)",
+  "cross_domain_ablation": [
+    {
+      "rank1": 20.69,
+      "rank5": 34.78,
+      "rank10": 42.32,
+      "mAP": 11.15,
+      "phase": "Phase 1: ResNet-50 Baseline (CE)"
+    },
+    {
+      "rank1": 25.58,
+      "rank5": 41.47,
+      "rank10": 49.01,
+      "mAP": 13.51,
+      "phase": "Phase 2: + Batch-Hard Triplet Loss"
+    },
+    {
+      "rank1": 26.12,
+      "rank5": 41.43,
+      "rank10": 47.85,
+      "mAP": 13.61,
+      "phase": "Phase 4A: MGN (Global Only)"
+    },
+    {
+      "rank1": 30.3,
+      "rank5": 45.6,
+      "rank10": 52.29,
+      "mAP": 16.28,
+      "phase": "Phase 4B: MGN (Global + Local)"
+    },
+    {
+      "rank1": 31.37,
+      "rank5": 46.63,
+      "rank10": 53.5,
+      "mAP": 16.92,
+      "phase": "Phase 4C: MGN Fixed Fusion (1/1/1)"
+    },
+    {
+      "rank1": 31.73,
+      "rank5": 47.13,
+      "rank10": 53.73,
+      "mAP": 17.17,
+      "phase": "Phase 5: + Adaptive Reliability (Sup.)"
+    },
+    {
+      "rank1": 32.0,
+      "rank5": 47.4,
+      "rank10": 54.26,
+      "mAP": 17.32,
+      "phase": "Phase 6: + Domain Generalization (GRL)"
+    }
+  ],
+  "occlusion_comparison_dukemtmc": [
+    {
+      "rank1": 31.37,
+      "rank5": 46.63,
+      "rank10": 53.5,
+      "mAP": 16.92,
+      "model": "Phase 4C: Fixed MGN",
+      "severity": "clean"
+    },
+    {
+      "rank1": 5.39,
+      "rank5": 11.36,
+      "rank10": 15.93,
+      "mAP": 2.89,
+      "model": "Phase 4C: Fixed MGN",
+      "severity": "30-50%"
+    },
+    {
+      "rank1": 0.94,
+      "rank5": 3.32,
+      "rank10": 5.75,
+      "mAP": 0.9,
+      "model": "Phase 4C: Fixed MGN",
+      "severity": "50-70%"
+    },
+    {
+      "rank1": 32.0,
+      "rank5": 47.4,
+      "rank10": 54.26,
+      "mAP": 17.32,
+      "phase": "Phase 6: + Domain Generalization (GRL)",
+      "model": "Phase 6: Adaptive + DG (Ours)",
+      "severity": "clean"
+    },
+    {
+      "rank1": 5.66,
+      "rank5": 11.71,
+      "rank10": 16.43,
+      "mAP": 3.05,
+      "model": "Phase 6: Adaptive + DG (Ours)",
+      "severity": "30-50%"
+    },
+    {
+      "rank1": 0.9,
+      "rank5": 3.59,
+      "rank10": 6.15,
+      "mAP": 0.96,
+      "model": "Phase 6: Adaptive + DG (Ours)",
+      "severity": "50-70%"
+    }
+  ]
+}
