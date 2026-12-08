@@ -1,0 +1,23 @@
+{
+  "checkpoint": "checkpoints/phase7_ibn_unfrozen_dg.pth",
+  "config": "configs/phase7_ibn_unfrozen_dg.yaml",
+  "dataset": "DukeMTMC-reID (2,228 query / 17,661 gallery)",
+  "standard": {
+    "rank1": 38.24,
+    "rank5": 53.99,
+    "rank10": 60.28,
+    "mAP": 22.85
+  },
+  "flip_tta": {
+    "rank1": 39.9,
+    "rank5": 55.48,
+    "rank10": 61.45,
+    "mAP": 23.89
+  },
+  "flip_tta_plus_rerank": {
+    "rank1": 43.4,
+    "rank5": 55.43,
+    "rank10": 61.18,
+    "mAP": 33.75
+  }
+}

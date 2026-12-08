@@ -1,0 +1,103 @@
+# =============================================================================
+# Phase 8 (Option 2) - MixStyle + GeM Pooling + 384x128 + CosFace Margin
+#
+# Built atop Phase 7B (ResNet50-IBN-a + Unfrozen Differential LR +
+# Progressive GRL + Occlusion Supervision + ColorJitter):
+#   1. MixStyle (layers 1 & 2, p=0.5, alpha=0.1) synthesizes unseen styles
+#   2. AdaptiveGeM2d (p=3.0, learnable) sharpens Global / Local / Fine pooling
+#   3. 384x128 high-aspect resolution (24x8 feature map in layer4)
+#   4. CosFace angular margin (s=24.0, m=0.20) tightens identity clusters
+# =============================================================================
+
+seed: 42
+exp_name: phase8_option2_mixstyle_gem
+
+dataset:
+  name: market1501
+  root: Market-1501-v15.09.15
+  train_dir: bounding_box_train
+  query_dir: query
+  gallery_dir: bounding_box_test
+
+input:
+  height: 384
+  width: 128
+  pixel_mean: [0.485, 0.456, 0.406]
+  pixel_std: [0.229, 0.224, 0.225]
+
+dataloader:
+  batch_size: 32
+  num_workers: 2
+  pin_memory: true
+
+sampler:
+  type: pk
+  num_instances: 4
+
+augmentation:
+  random_horizontal_flip: 0.5
+  pad: 10
+  color_jitter: 0.25
+  random_grayscale: 0.1
+  random_erasing: 0.0
+
+occlusion_aug:
+  enabled: false
+
+occlusion_supervision:
+  enabled: true
+  p: 0.5
+  min_area: 0.05
+  max_area: 0.5
+  fill: mean
+
+model:
+  name: domain
+  backbone_type: resnet50_ibn_a
+  pretrained: true
+  last_stride: 1
+  use_mixstyle: true
+  mixstyle_p: 0.5
+  mixstyle_alpha: 0.1
+  use_gem: true
+  gem_p: 3.0
+  embed_dim: 512
+  num_stripes: 4
+  fine_grid: [4, 2]
+  rel_hidden: 128
+  freeze_backbone: false
+  fused_logit_scale: 24.0
+  cosface_margin: 0.20
+
+domain_model:
+  num_domains: 6
+  hidden_dim: 256
+  alpha: 1.0
+  dropout: 0.5
+
+loss:
+  label_smoothing: 0.1
+  triplet_weight: 1.0
+  triplet_margin: 0.3
+  triplet_soft_margin: false
+  sup_weight: 1.0
+  domain_weight: 0.25
+  branch_aux_weight: 0.5
+
+optim:
+  name: adam
+  base_lr: 0.00035
+  backbone_lr_scale: 0.8
+  weight_decay: 0.0005
+  warmup_epochs: 5
+  warmup_factor: 0.01
+  milestones: [25, 45]
+  gamma: 0.1
+
+train:
+  max_epochs: 60
+  use_amp: true
+  progressive_grl: true
+  grad_clip: 5.0
+  eval_period: 30
+  log_period: 1

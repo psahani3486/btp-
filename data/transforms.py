@@ -46,9 +46,21 @@ def build_transforms(cfg, is_train):
             T.Pad(pad),                       # add a border of `pad` pixels
             T.RandomCrop((h, w)),             # crop back -> small random shift
             T.RandomHorizontalFlip(p=flip_p),
+        ]
+        cj = aug.get("color_jitter", 0.0)
+        if cj and float(cj) > 0:
+            cj_val = float(cj)
+            pipeline.append(T.ColorJitter(
+                brightness=cj_val, contrast=cj_val,
+                saturation=cj_val, hue=min(0.1, cj_val * 0.5),
+            ))
+        gray_p = aug.get("random_grayscale", 0.0)
+        if gray_p and float(gray_p) > 0:
+            pipeline.append(T.RandomGrayscale(p=float(gray_p)))
+        pipeline.extend([
             T.ToTensor(),                     # [0,255] PIL -> [0,1] tensor, CHW
             T.Normalize(mean=mean, std=std),  # -> roughly zero-mean/unit-std
-        ]
+        ])
         occ = cfg.get("occlusion_aug", {}) or {}
         if occ.get("enabled", False):
             # Applied to a fraction `p` of images, spanning a mix of severities

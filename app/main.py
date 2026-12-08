@@ -59,7 +59,7 @@ async def search_pedestrian(
     sample_filename: str = Form(None),
     sample_pid: int = Form(None),
     severity_pct: float = Form(0.0),
-    model_key: str = Form("phase6_domain"),
+    model_key: str = Form("ensemble_7b_8"),
     top_k: int = Form(10),
 ):
     try:
@@ -117,16 +117,21 @@ def get_visualization(filename: str):
 @app.get("/api/stats")
 def get_stats():
     return {
-        "dataset": "DukeMTMC-reID & Market-1501",
-        "models_available": list(engine.models.keys()),
+        "dataset": "Market-1501 (Source) -> DukeMTMC-reID (Zero-Shot Target)",
+        "models_available": list(engine.model_labels.keys()),
+        "model_labels": engine.model_labels,
         "current_model": engine.current_model_key,
         "gallery_size": len(engine.gallery_items),
         "phases_benchmarks": [
-            {"phase": "Phase 1: Baseline", "market_r1": 86.2, "market_map": 69.4, "duke_r1": 48.6},
-            {"phase": "Phase 2: Triplet Loss", "market_r1": 90.1, "market_map": 75.8, "duke_r1": 56.4},
-            {"phase": "Phase 4: MGN Fixed", "market_r1": 91.2, "market_map": 77.6, "duke_r1": 60.2},
-            {"phase": "Phase 5: Adaptive Reliability", "market_r1": 91.7, "market_map": 78.8, "duke_r1": 63.8},
-            {"phase": "Phase 6: Domain Generalizable", "market_r1": 92.0, "market_map": 79.1, "duke_r1": 71.5},
-        ]
+            {"phase": "Phase 1: ResNet-50 Baseline", "duke_r1_std": 20.69, "duke_map_std": 11.15},
+            {"phase": "Phase 2: + Triplet Loss", "duke_r1_std": 25.58, "duke_map_std": 13.51},
+            {"phase": "Phase 4C: MGN Fixed (1/1/1)", "duke_r1_std": 31.37, "duke_map_std": 16.92},
+            {"phase": "Phase 5: Adaptive Reliability", "duke_r1_std": 31.73, "duke_map_std": 17.17},
+            {"phase": "Phase 6: + GRL (Frozen)", "market_r1": 91.95, "market_map": 79.14, "duke_r1_std": 32.00, "duke_map_std": 17.32, "duke_r1_rerank": 39.32, "duke_map_rerank": 29.31},
+            {"phase": "Phase 7: IBN-a + Unfrozen GRL", "market_r1": 92.70, "market_map": 89.58, "duke_r1_std": 38.24, "duke_map_std": 22.85, "duke_r1_rerank": 43.40, "duke_map_rerank": 33.75},
+            {"phase": "Phase 7B: + Scaled + ColorJitter + a-QE", "market_r1": 95.25, "market_map": 93.20, "duke_r1_std": 43.85, "duke_map_std": 24.88, "duke_r1_rerank": 53.99, "duke_map_rerank": 44.04},
+            {"phase": "Phase 8: + MixStyle + GeM + 384x128 + CosFace", "market_r1": 94.89, "market_map": 92.92, "duke_r1_std": 47.44, "duke_map_std": 25.89, "duke_r1_rerank": 57.23, "duke_map_rerank": 46.90},
+            {"phase": "Multi-Scale Ensemble (Phase 7B + Phase 8)", "duke_r1_std": 51.75, "duke_map_std": 31.14, "duke_r1_rerank": 59.83, "duke_map_rerank": 49.99},
+        ],
     }
 

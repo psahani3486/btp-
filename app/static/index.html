@@ -196,8 +196,12 @@
 
           <div class="space-y-2.5 pt-2 border-t border-slate-200 dark:border-zinc-800">
             <select id="model-select" onchange="runSearch()" class="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-sky-500/30">
-              <option value="phase6_domain">Phase 6: Domain-Generalizable</option>
-              <option value="phase5_adaptive">Phase 5: Adaptive Reliability</option>
+              <option value="ensemble_7b_8">Ensemble: Phase 7B + Phase 8 (59.8% R1)</option>
+              <option value="phase8_option2">Phase 8: IBN-a + MixStyle + GeM + CosFace (57.2% R1)</option>
+              <option value="phase7b_scaled">Phase 7B: IBN-a + Scaled + ColorJitter (54.0% R1)</option>
+              <option value="phase7_ibn">Phase 7: ResNet50-IBN-a + Unfrozen GRL (43.4% R1)</option>
+              <option value="phase6_domain">Phase 6: Frozen ResNet-50 + GRL (32.0% R1)</option>
+              <option value="phase5_adaptive">Phase 5: Adaptive Reliability (31.7% R1)</option>
             </select>
             <button onclick="runSearch()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-500 hover:to-teal-500 text-white text-xs font-bold shadow-sm transition flex items-center justify-center gap-2">
               <i class="fa-solid fa-bolt"></i> Search Cameras
@@ -306,34 +310,50 @@
     <div id="tab-charts" class="hidden space-y-4">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white dark:bg-[#181b21] border-t-4 border-t-sky-500 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Market-1501 Rank-1</div>
-          <div class="font-mono text-2xl font-extrabold text-sky-600 dark:text-sky-400 mt-1">91.95%</div>
-          <div class="text-[11px] text-slate-500 mt-0.5">Verified Phase 6 Checkpoint</div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">DukeMTMC Zero-Shot R1</div>
+          <div class="font-mono text-2xl font-extrabold text-sky-600 dark:text-sky-400 mt-1">59.83%</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Ensemble 7B+8 (+27.8% vs Phase 6)</div>
         </div>
         <div class="bg-white dark:bg-[#181b21] border-t-4 border-t-emerald-500 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Market-1501 mAP</div>
-          <div class="font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">79.14%</div>
-          <div class="text-[11px] text-slate-500 mt-0.5">Mean Average Precision</div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">DukeMTMC Zero-Shot mAP</div>
+          <div class="font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">49.99%</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">2.89× vs Phase 6 (17.32%)</div>
         </div>
         <div class="bg-white dark:bg-[#181b21] border-t-4 border-t-teal-500 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Market-1501 Rank-5</div>
-          <div class="font-mono text-2xl font-extrabold text-teal-600 dark:text-teal-400 mt-1">97.33%</div>
-          <div class="text-[11px] text-slate-500 mt-0.5">Rank-10: 98.40%</div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Market-1501 In-Domain</div>
+          <div class="font-mono text-2xl font-extrabold text-teal-600 dark:text-teal-400 mt-1">95.25%</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">mAP: 93.20% (Phase 7B)</div>
         </div>
         <div class="bg-white dark:bg-[#181b21] border-t-4 border-t-orange-500 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Measured Adaptation</div>
-          <div class="font-mono text-2xl font-extrabold text-orange-600 dark:text-orange-400 mt-1">Rg 28.5→21.5%</div>
-          <div class="text-[11px] text-slate-500 mt-0.5">N=80 DukeMTMC Queries</div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">30–50% Occluded R1</div>
+          <div class="font-mono text-2xl font-extrabold text-orange-600 dark:text-orange-400 mt-1">43.31%</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">7.7× vs Phase 6 (5.66%)</div>
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div onclick="openImageModal('/api/visualizations/architecture_diagram.png', 'System Architecture Pipeline')" class="cursor-pointer bg-white dark:bg-[#181b21] border border-slate-200 dark:border-zinc-800 hover:border-sky-500 rounded-2xl p-4 shadow-sm transition">
+        <div onclick="openImageModal('/api/visualizations/full_system_architecture_phase8.png', 'Complete Deep Learning & Ensemble Architecture (Phase 8)')" class="md:col-span-2 cursor-pointer bg-white dark:bg-[#181b21] border border-slate-200 dark:border-zinc-800 hover:border-sky-500 rounded-2xl p-4 shadow-sm transition">
           <div class="flex justify-between items-center mb-2">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200">System Architecture Pipeline</h3>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200">Complete System Architecture (Phase 8 + Multi-Scale Ensemble)</h3>
             <span class="text-[11px] text-sky-600 font-semibold"><i class="fa-solid fa-expand mr-1"></i>Zoom</span>
           </div>
-          <img src="/api/visualizations/architecture_diagram.png" class="w-full rounded-xl border border-slate-200 bg-white">
+          <img src="/api/visualizations/full_system_architecture_phase8.png" class="w-full rounded-xl border border-slate-200 bg-white">
+        </div>
+
+        <div onclick="openImageModal('/api/visualizations/phase0_to_phase8_evolution.png', 'Phase 0 to Phase 8 Evolutionary Progression')" class="md:col-span-2 cursor-pointer bg-white dark:bg-[#181b21] border border-slate-200 dark:border-zinc-800 hover:border-sky-500 rounded-2xl p-4 shadow-sm transition">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200">Phase 0 → Phase 8 + Ensemble Evolutionary Architecture</h3>
+            <span class="text-[11px] text-sky-600 font-semibold"><i class="fa-solid fa-expand mr-1"></i>Zoom</span>
+          </div>
+          <img src="/api/visualizations/phase0_to_phase8_evolution.png" class="w-full rounded-xl border border-slate-200 bg-white">
+        </div>
+
+        <div onclick="openImageModal('/api/visualizations/omnisight_deployment_architecture.png', 'OmniSight Live Deployment & Serving Architecture')" class="cursor-pointer bg-white dark:bg-[#181b21] border border-slate-200 dark:border-zinc-800 hover:border-sky-500 rounded-2xl p-4 shadow-sm transition">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200">OmniSight Deployment Architecture (FastAPI + CUDA)</h3>
+            <span class="text-[11px] text-sky-600 font-semibold"><i class="fa-solid fa-expand mr-1"></i>Zoom</span>
+          </div>
+          <img src="/api/visualizations/omnisight_deployment_architecture.png" class="w-full rounded-xl border border-slate-200 bg-white">
         </div>
 
         <div onclick="openImageModal('/api/visualizations/real_weights_vs_occlusion.png', 'Measured Reliability Shift (N=80 DukeMTMC)')" class="cursor-pointer bg-white dark:bg-[#181b21] border border-slate-200 dark:border-zinc-800 hover:border-sky-500 rounded-2xl p-4 shadow-sm transition">

@@ -52,6 +52,41 @@ def build_optimizer(cfg, model):
     raise ValueError(f"[optim] Unknown optimizer '{name}' (use 'adam' or 'sgd').")
 
 
+def build_differential_optimizer(cfg, model, backbone_prefix="reliability_mgn.mgn."):
+    """
+    Build Adam/SGD optimizer with separate learning rates for the pretrained
+    backbone (base_lr * backbone_lr_scale) and newly added heads/gates (base_lr).
+    Only includes parameters with requires_grad=True.
+    """
+    o = cfg.get("optim", {})
+    lr = o.get("base_lr", 3.5e-4)
+    backbone_scale = o.get("backbone_lr_scale", 0.1)
+    wd = o.get("weight_decay", 5e-4)
+    name = o.get("name", "adam").lower()
+
+    backbone_params, head_params = [], []
+    for pname, p in model.named_parameters():
+        if not p.requires_grad:
+            continue
+        if pname.startswith(backbone_prefix) or pname.startswith("mgn."):
+            backbone_params.append(p)
+        else:
+            head_params.append(p)
+
+    param_groups = []
+    if backbone_params:
+        param_groups.append({"params": backbone_params, "lr": lr * backbone_scale})
+    if head_params:
+        param_groups.append({"params": head_params, "lr": lr})
+
+    if name == "adam":
+        return torch.optim.Adam(param_groups, lr=lr, weight_decay=wd)
+    if name == "sgd":
+        return torch.optim.SGD(param_groups, lr=lr, weight_decay=wd,
+                               momentum=o.get("momentum", 0.9))
+    raise ValueError(f"[optim] Unknown optimizer '{name}' (use 'adam' or 'sgd').")
+
+
 def build_scheduler(cfg, optimizer):
     o = cfg.get("optim", {})
     return WarmupMultiStepLR(

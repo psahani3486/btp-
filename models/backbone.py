@@ -27,9 +27,17 @@ import torch
 import torch.nn as nn
 from torchvision.models import resnet50, ResNet50_Weights
 
+from .ibn_resnet import resnet50_ibn_a
 
-def _build_resnet50(last_stride=1, pretrained=True):
-    """Create an ImageNet-pretrained ResNet50 with an optional last-stride tweak."""
+
+def _build_resnet50(last_stride=1, pretrained=True, backbone_type="resnet50"):
+    """Create an ImageNet-pretrained ResNet50 or ResNet50-IBN-a backbone."""
+    if backbone_type == "resnet50_ibn_a":
+        return resnet50_ibn_a(last_stride=last_stride, pretrained=pretrained)
+    if backbone_type != "resnet50":
+        raise ValueError(f"[backbone] Unknown backbone_type '{backbone_type}'. "
+                         f"Use 'resnet50' or 'resnet50_ibn_a'.")
+
     weights = ResNet50_Weights.IMAGENET1K_V1 if pretrained else None
     resnet = resnet50(weights=weights)
 
@@ -57,13 +65,14 @@ def _weights_init_bn(m):
 
 class ResNet50Baseline(nn.Module):
     def __init__(self, num_classes, last_stride=1, pretrained=True,
-                 use_bnneck=False):
+                 use_bnneck=False, backbone_type="resnet50"):
         super().__init__()
         self.num_classes = num_classes
         self.use_bnneck = use_bnneck
         self.feat_dim = 2048
 
-        resnet = _build_resnet50(last_stride=last_stride, pretrained=pretrained)
+        resnet = _build_resnet50(last_stride=last_stride, pretrained=pretrained,
+                                 backbone_type=backbone_type)
         # Everything up to (but not including) the original avgpool/fc.
         self.base = nn.Sequential(
             resnet.conv1, resnet.bn1, resnet.relu, resnet.maxpool,
@@ -113,4 +122,5 @@ def build_model(cfg, num_classes):
         last_stride=m.get("last_stride", 1),
         pretrained=m.get("pretrained", True),
         use_bnneck=m.get("use_bnneck", False),
+        backbone_type=m.get("backbone_type", "resnet50"),
     )

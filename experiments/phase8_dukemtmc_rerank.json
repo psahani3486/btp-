@@ -1,0 +1,40 @@
+{
+  "checkpoint": "checkpoints/phase8_option2_mixstyle_gem.pth",
+  "config": "configs/phase8_option2_mixstyle_gem.yaml",
+  "standard": {
+    "rank1": 47.44,
+    "rank5": 64.54,
+    "rank10": 70.06,
+    "mAP": 25.89
+  },
+  "flip_tta": {
+    "rank1": 48.83,
+    "rank5": 65.04,
+    "rank10": 71.05,
+    "mAP": 27.14
+  },
+  "flip_tta_plus_rerank": {
+    "rank1": 57.05,
+    "rank5": 67.64,
+    "rank10": 72.58,
+    "mAP": 44.63
+  },
+  "flip_tta_rerank_30_8_035": {
+    "rank1": 56.69,
+    "rank5": 67.91,
+    "rank10": 72.35,
+    "mAP": 43.79
+  },
+  "qe_k8_a4_cosine": {
+    "rank1": 55.57,
+    "rank5": 67.46,
+    "rank10": 72.31,
+    "mAP": 39.38
+  },
+  "qe_k8_a4_plus_rerank": {
+    "rank1": 57.23,
+    "rank5": 67.19,
+    "rank10": 71.5,
+    "mAP": 46.9
+  }
+}

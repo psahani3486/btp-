@@ -1,0 +1,30 @@
+{
+  "30-50%": {
+    "standard": {
+      "rank1": 22.85,
+      "rank5": 37.75,
+      "rank10": 44.84,
+      "mAP": 12.36
+    },
+    "flip_tta_plus_rerank": {
+      "rank1": 34.52,
+      "rank5": 45.42,
+      "rank10": 50.36,
+      "mAP": 27.98
+    }
+  },
+  "50-70%": {
+    "standard": {
+      "rank1": 10.91,
+      "rank5": 22.35,
+      "rank10": 28.41,
+      "mAP": 6.45
+    },
+    "flip_tta_plus_rerank": {
+      "rank1": 18.09,
+      "rank5": 26.57,
+      "rank10": 31.87,
+      "mAP": 15.98
+    }
+  }
+}

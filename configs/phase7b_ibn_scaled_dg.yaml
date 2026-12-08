@@ -1,0 +1,95 @@
+# =============================================================================
+# Phase 7B - Fixed Scaled-Logits + ColorJitter + ResNet50-IBN-a + Unfrozen DG
+#
+# Fixes the two bottlenecks identified in Phase 7:
+#   1. fused_logit_scale: 24.0 prevents unit-norm fused classifier collapse
+#   2. color_jitter + random_grayscale bridge Market->Duke lighting/color shift
+#   3. 60 epochs with 0.8x backbone differential LR for full Market->Duke transfer
+# =============================================================================
+
+seed: 42
+exp_name: phase7b_ibn_scaled_dg
+
+dataset:
+  name: market1501
+  root: Market-1501-v15.09.15
+  train_dir: bounding_box_train
+  query_dir: query
+  gallery_dir: bounding_box_test
+
+input:
+  height: 256
+  width: 128
+  pixel_mean: [0.485, 0.456, 0.406]
+  pixel_std: [0.229, 0.224, 0.225]
+
+dataloader:
+  batch_size: 32
+  num_workers: 2
+  pin_memory: true
+
+sampler:
+  type: pk
+  num_instances: 4
+
+augmentation:
+  random_horizontal_flip: 0.5
+  pad: 10
+  color_jitter: 0.25
+  random_grayscale: 0.1
+  random_erasing: 0.0
+
+occlusion_aug:
+  enabled: false
+
+occlusion_supervision:
+  enabled: true
+  p: 0.5
+  min_area: 0.05
+  max_area: 0.5
+  fill: mean
+
+model:
+  name: domain
+  backbone_type: resnet50_ibn_a
+  pretrained: true
+  last_stride: 1
+  embed_dim: 512
+  num_stripes: 4
+  fine_grid: [4, 2]
+  rel_hidden: 128
+  freeze_backbone: false
+  fused_logit_scale: 24.0
+
+domain_model:
+  num_domains: 6
+  hidden_dim: 256
+  alpha: 1.0
+  dropout: 0.5
+
+loss:
+  label_smoothing: 0.1
+  triplet_weight: 1.0
+  triplet_margin: 0.3
+  triplet_soft_margin: false
+  sup_weight: 1.0
+  domain_weight: 0.25
+  branch_aux_weight: 0.5
+
+optim:
+  name: adam
+  base_lr: 0.00035
+  backbone_lr_scale: 0.8
+  weight_decay: 0.0005
+  warmup_epochs: 5
+  warmup_factor: 0.01
+  milestones: [25, 45]
+  gamma: 0.1
+
+train:
+  max_epochs: 60
+  use_amp: true
+  progressive_grl: true
+  grad_clip: 5.0
+  eval_period: 30
+  log_period: 1

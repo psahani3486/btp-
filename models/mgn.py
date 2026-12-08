@@ -26,8 +26,27 @@ Shapes (input 256x128 -> M is [B, 2048, 16, 8]):
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 from .backbone import _build_resnet50, _weights_init_classifier, _weights_init_bn
+from .mixstyle import MixStyle
+
+
+class AdaptiveGeM2d(nn.Module):
+    """Generalized Mean Pooling (Radenovic et al., TPAMI 2018), AMP-safe."""
+
+    def __init__(self, output_size=(1, 1), p=3.0, eps=1e-6):
+        super().__init__()
+        self.output_size = output_size
+        self.p = nn.Parameter(torch.ones(1) * float(p))
+        self.eps = float(eps)
+
+    def forward(self, x):
+        p = self.p.clamp(min=1.0, max=6.0)
+        pooled = F.adaptive_avg_pool2d(
+            x.float().clamp(min=self.eps).pow(p), self.output_size
+        ).pow(1.0 / p)
+        return pooled.to(dtype=x.dtype)
 
 
 def _make_branch(in_dim, embed_dim):
@@ -42,7 +61,10 @@ def _make_branch(in_dim, embed_dim):
 
 class MultiGranularNet(nn.Module):
     def __init__(self, num_classes, last_stride=1, pretrained=True,
-                 embed_dim=512, num_stripes=4, fine_grid=(4, 2)):
+                 embed_dim=512, num_stripes=4, fine_grid=(4, 2),
+                 backbone_type="resnet50", use_mixstyle=False,
+                 mixstyle_p=0.5, mixstyle_alpha=0.1,
+                 use_gem=False, gem_p=3.0):
         super().__init__()
         self.num_classes = num_classes
         self.embed_dim = embed_dim
@@ -50,16 +72,30 @@ class MultiGranularNet(nn.Module):
         self.fine_grid = tuple(fine_grid)
         self.branch_names = ["global", "local", "fine"]
 
-        resnet = _build_resnet50(last_stride=last_stride, pretrained=pretrained)
-        self.base = nn.Sequential(
-            resnet.conv1, resnet.bn1, resnet.relu, resnet.maxpool,
-            resnet.layer1, resnet.layer2, resnet.layer3, resnet.layer4,
-        )
+        resnet = _build_resnet50(last_stride=last_stride, pretrained=pretrained,
+                                 backbone_type=backbone_type)
+        if use_mixstyle:
+            self.base = nn.Sequential(
+                resnet.conv1, resnet.bn1, resnet.relu, resnet.maxpool,
+                resnet.layer1, MixStyle(p=mixstyle_p, alpha=mixstyle_alpha),
+                resnet.layer2, MixStyle(p=mixstyle_p, alpha=mixstyle_alpha),
+                resnet.layer3, resnet.layer4,
+            )
+        else:
+            self.base = nn.Sequential(
+                resnet.conv1, resnet.bn1, resnet.relu, resnet.maxpool,
+                resnet.layer1, resnet.layer2, resnet.layer3, resnet.layer4,
+            )
 
         C = 2048
-        self.gap = nn.AdaptiveAvgPool2d(1)
-        self.local_pool = nn.AdaptiveAvgPool2d((num_stripes, 1))
-        self.fine_pool = nn.AdaptiveAvgPool2d(self.fine_grid)
+        if use_gem:
+            self.gap = AdaptiveGeM2d((1, 1), p=gem_p)
+            self.local_pool = AdaptiveGeM2d((num_stripes, 1), p=gem_p)
+            self.fine_pool = AdaptiveGeM2d(self.fine_grid, p=gem_p)
+        else:
+            self.gap = nn.AdaptiveAvgPool2d(1)
+            self.local_pool = nn.AdaptiveAvgPool2d((num_stripes, 1))
+            self.fine_pool = nn.AdaptiveAvgPool2d(self.fine_grid)
 
         # per-granularity reduce+BN
         self.reduce_g, self.bn_g = _make_branch(C, embed_dim)
@@ -108,4 +144,10 @@ def build_mgn(cfg, num_classes):
         embed_dim=m.get("embed_dim", 512),
         num_stripes=m.get("num_stripes", 4),
         fine_grid=tuple(m.get("fine_grid", (4, 2))),
+        backbone_type=m.get("backbone_type", "resnet50"),
+        use_mixstyle=m.get("use_mixstyle", False),
+        mixstyle_p=m.get("mixstyle_p", 0.5),
+        mixstyle_alpha=m.get("mixstyle_alpha", 0.1),
+        use_gem=m.get("use_gem", False),
+        gem_p=m.get("gem_p", 3.0),
     )

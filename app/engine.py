@@ -14,10 +14,18 @@ import torch.nn.functional as F
 import torchvision.transforms as T
 from PIL import Image, ImageDraw
 
-from models.reliability import build_reliability
-from models.domain import DomainGeneralizableModel
+from models import build_model
 from utils.config import load_config
 from data.dukemtmc import DukeMTMC
+
+
+_MODEL_SPECS = [
+    ("phase8_option2", "configs/phase8_option2_mixstyle_gem.yaml", "checkpoints/phase8_option2_mixstyle_gem.pth", "Phase 8: IBN-a + MixStyle + GeM + CosFace"),
+    ("phase7b_scaled", "configs/phase7b_ibn_scaled_dg.yaml", "checkpoints/phase7b_ibn_scaled_dg.pth", "Phase 7B: IBN-a + Scaled + ColorJitter"),
+    ("phase7_ibn", "configs/phase7_ibn_unfrozen_dg.yaml", "checkpoints/phase7_ibn_unfrozen_dg.pth", "Phase 7: ResNet50-IBN-a + Unfrozen GRL"),
+    ("phase6_domain", "configs/phase6_domain.yaml", "checkpoints/phase6_domain_generalizable.pth", "Phase 6: Frozen ResNet-50 + GRL"),
+    ("phase5_adaptive", "configs/phase5_reliability.yaml", "checkpoints/phase5_reliability_sup.pth", "Phase 5: Adaptive Reliability (Frozen)"),
+]
 
 
 class ReIDEngine:
@@ -25,45 +33,45 @@ class ReIDEngine:
         self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.duke_root = duke_root
         self.cfg = load_config("configs/phase5_reliability.yaml")
-        
-        # Preprocessing transforms (256x128 standard Re-ID size)
-        self.transform = T.Compose([
-            T.Resize((256, 128)),
-            T.ToTensor(),
-            T.Normalize(mean=self.cfg["input"]["pixel_mean"], std=self.cfg["input"]["pixel_std"]),
-        ])
-        
+
         self.models = {}
+        self.model_transforms = {}
+        self.model_labels = {}
         self._load_models()
         self._setup_gallery()
 
     def _load_models(self):
         print(f"[Engine] Loading Re-ID models on {self.device}...")
-        
-        # 1. Phase 5 Adaptive Reliability Model
-        p5_path = "checkpoints/phase5_reliability_sup.pth"
-        if os.path.exists(p5_path):
-            m5 = build_reliability(self.cfg, num_classes=751).to(self.device)
-            ckpt = torch.load(p5_path, map_location=self.device, weights_only=False)
+        for key, cfg_path, ckpt_path, label in _MODEL_SPECS:
+            if not (os.path.exists(cfg_path) and os.path.exists(ckpt_path)):
+                continue
+            cfg = load_config(cfg_path)
+            model = build_model(cfg, num_classes=751).to(self.device)
+            ckpt = torch.load(ckpt_path, map_location=self.device, weights_only=False)
             sd = ckpt["model"] if "model" in ckpt else ckpt
-            m5.load_state_dict(sd, strict=False)
-            m5.eval()
-            self.models["phase5_adaptive"] = m5
-            print("  -> Phase 5 Adaptive Reliability model loaded.")
+            model.load_state_dict(sd, strict=True)
+            model.eval()
+            self.models[key] = model
+            self.model_labels[key] = label
+            h = cfg["input"]["height"]
+            w = cfg["input"]["width"]
+            self.model_transforms[key] = T.Compose([
+                T.Resize((h, w)),
+                T.ToTensor(),
+                T.Normalize(mean=cfg["input"]["pixel_mean"], std=cfg["input"]["pixel_std"]),
+            ])
+            print(f"  -> Loaded {label} ({h}x{w})")
 
-        # 2. Phase 6 Domain Generalizable Model
-        p6_path = "checkpoints/phase6_domain_generalizable.pth"
-        if os.path.exists(p6_path):
-            m5_base = build_reliability(self.cfg, num_classes=751)
-            m6 = DomainGeneralizableModel(m5_base, num_domains=6).to(self.device)
-            ckpt = torch.load(p6_path, map_location=self.device, weights_only=False)
-            sd = ckpt["model"] if "model" in ckpt else ckpt
-            m6.load_state_dict(sd, strict=False)
-            m6.eval()
-            self.models["phase6_domain"] = m6
-            print("  -> Phase 6 Domain Generalizable model loaded.")
+        if "phase7b_scaled" in self.models and "phase8_option2" in self.models:
+            self.model_labels["ensemble_7b_8"] = "Ensemble: Phase 7B + Phase 8 (59.8% R1)"
+            print("  -> Enabled Multi-Scale Ensemble (Phase 7B 256x128 + Phase 8 384x128)")
 
-        self.current_model_key = "phase6_domain" if "phase6_domain" in self.models else "phase5_adaptive"
+        for pref in ("ensemble_7b_8", "phase8_option2", "phase7b_scaled", "phase7_ibn", "phase6_domain", "phase5_adaptive"):
+            if pref in self.model_labels:
+                self.current_model_key = pref
+                break
+        else:
+            raise RuntimeError("[Engine] No Re-ID checkpoints found to load.")
 
     def _setup_gallery(self):
         print("[Engine] Setting up gallery index...")
@@ -104,6 +112,15 @@ class ReIDEngine:
         if model_key in self.gallery_cache:
             return
 
+        if model_key == "ensemble_7b_8":
+            self._index_gallery_for_model("phase7b_scaled")
+            self._index_gallery_for_model("phase8_option2")
+            g7b = self.gallery_cache["phase7b_scaled"]
+            g8 = self.gallery_cache["phase8_option2"]
+            ens_g = torch.cat([np.sqrt(0.40) * g7b, np.sqrt(0.60) * g8], dim=1)
+            self.gallery_cache[model_key] = F.normalize(ens_g, p=2, dim=1)
+            return
+
         cache_dir = "cache"
         os.makedirs(cache_dir, exist_ok=True)
         cache_file = os.path.join(cache_dir, f"gallery_{model_key}_v2_{len(self.gallery_items)}.pt")
@@ -116,13 +133,14 @@ class ReIDEngine:
 
         print(f"[Engine] Extracting gallery features in batches for {model_key}...")
         model = self.models[model_key]
+        tfm = self.model_transforms[model_key]
         model.eval()
 
         feats = []
         batch_size = 32
         for i in range(0, len(self.gallery_items), batch_size):
             batch_items = self.gallery_items[i : i + batch_size]
-            imgs = [self.transform(Image.open(p).convert("RGB")) for p, _, _ in batch_items]
+            imgs = [tfm(Image.open(p).convert("RGB")) for p, _, _ in batch_items]
             t_imgs = torch.stack(imgs, dim=0).to(self.device)
             out = model(t_imgs)
             fused = out["fused"]
@@ -183,13 +201,24 @@ class ReIDEngine:
         return occ_img, box_coords
 
     @torch.no_grad()
-    def search(self, pil_image, severity_pct=0.0, model_key="phase6_domain", top_k=10, ground_truth_pid=None):
-        if model_key not in self.models:
+    def _extract_query(self, key, proc_img):
+        model = self.models[key]
+        model.eval()
+        t_img = self.model_transforms[key](proc_img).unsqueeze(0).to(self.device)
+        out = model(t_img)
+        weights = out["weights"].squeeze(0).cpu().numpy()
+        fused = F.normalize(out["fused"], p=2, dim=1).cpu()
+        embs = out["embs"]
+        normed = [F.normalize(embs[b], p=2, dim=1).cpu() for b in ("global", "local", "fine")]
+        fixed = F.normalize((normed[0] + normed[1] + normed[2]) / 3.0, p=2, dim=1)
+        return fused, fixed, weights
+
+    @torch.no_grad()
+    def search(self, pil_image, severity_pct=0.0, model_key="ensemble_7b_8", top_k=10, ground_truth_pid=None):
+        if model_key not in self.model_labels:
             model_key = self.current_model_key
 
         self._index_gallery_for_model(model_key)
-        model = self.models[model_key]
-        model.eval()
 
         # Apply synthetic occlusion if requested
         proc_img, box_coords = self.apply_synthetic_occlusion(pil_image, severity_pct)
@@ -199,21 +228,17 @@ class ReIDEngine:
         proc_img.save(buffered, format="JPEG")
         proc_b64 = f"data:image/jpeg;base64,{base64.b64encode(buffered.getvalue()).decode('utf-8')}"
 
-        # Tensor transform
+        # Forward pass (per-model resolution: 384x128 for Phase 8, 256x128 for Phases 5-7B)
         t_start = time.perf_counter()
-        t_img = self.transform(proc_img).unsqueeze(0).to(self.device)
-
-        # Forward pass
-        out = model(t_img)
-        weights = out["weights"].squeeze(0).cpu().numpy().tolist() # [Rg, Rl, Rf]
-        fused = out["fused"]
-        fused = F.normalize(fused, p=2, dim=1).cpu() # [1, 512]
-
-        # Also compute Fixed Equal Fusion feature (1/3, 1/3, 1/3) for comparison
-        embs = out["embs"]
-        normed = [F.normalize(embs[b], p=2, dim=1).cpu() for b in ["global", "local", "fine"]]
-        fixed_fused = (normed[0] + normed[1] + normed[2]) / 3.0
-        fixed_fused = F.normalize(fixed_fused, p=2, dim=1)
+        if model_key == "ensemble_7b_8":
+            f7b, fx7b, w7b = self._extract_query("phase7b_scaled", proc_img)
+            f8, fx8, w8 = self._extract_query("phase8_option2", proc_img)
+            fused = F.normalize(torch.cat([np.sqrt(0.40) * f7b, np.sqrt(0.60) * f8], dim=1), p=2, dim=1)
+            fixed_fused = F.normalize(torch.cat([np.sqrt(0.40) * fx7b, np.sqrt(0.60) * fx8], dim=1), p=2, dim=1)
+            weights = (0.40 * w7b + 0.60 * w8).tolist()
+        else:
+            fused, fixed_fused, w_arr = self._extract_query(model_key, proc_img)
+            weights = w_arr.tolist()
 
         # Cosine similarity against gallery
         g_feats = self.gallery_cache[model_key] # [N, 512]

@@ -15,9 +15,16 @@ Architecture:
                                 (Adversarial learning forces domain-invariance)
 """
 
+import math
 import torch
 import torch.nn as nn
 from .reliability import ReliabilityMGN, build_reliability
+
+
+def compute_grl_alpha(progress: float, max_alpha: float = 1.0) -> float:
+    """DANN progressive schedule (Ganin & Lempitsky, ICML 2015): 0 -> max_alpha."""
+    p = min(max(float(progress), 0.0), 1.0)
+    return float(max_alpha * (2.0 / (1.0 + math.exp(-10.0 * p)) - 1.0))
 
 
 class GradientReversalFunction(torch.autograd.Function):
@@ -36,7 +43,7 @@ class GradientReversalLayer(nn.Module):
         super().__init__()
         self.alpha = alpha
 
-    def forward(self, x):
+    def forward(self, x, targets=None):
         return GradientReversalFunction.apply(x, self.alpha)
 
 
@@ -54,7 +61,7 @@ class DomainDiscriminator(nn.Module):
             nn.Linear(hidden_dim, num_domains),
         )
 
-    def forward(self, x):
+    def forward(self, x, targets=None):
         return self.net(x)
 
 
@@ -80,7 +87,7 @@ class DomainGeneralizableModel(nn.Module):
     def set_grl_alpha(self, alpha):
         self.grl.alpha = alpha
 
-    def forward(self, x):
+    def forward(self, x, targets=None):
         """
         Train mode:
             returns dict with:
@@ -88,16 +95,17 @@ class DomainGeneralizableModel(nn.Module):
                 'fused_feature': fused embedding F
                 'domain_logits': domain classification logits after GRL
                 'weights': reliability weights R [B, 3]
+                'branch_logits': per-branch logits dict (or None if backbone frozen)
                 'embs': branch embeddings dict
         Eval mode:
-            returns (fused_feature, weights)
+            returns dict{'fused': fused_feature, 'weights': R, 'embs': embs}
         """
-        res = self.reliability_mgn(x)
         if not self.training:
-            # During evaluation, return fused feature and predicted weights
-            return res
+            return self.reliability_mgn(x)
 
-        fused_logits, fused_feature, weights, embs = res
+        fused_logits, fused_feature, weights, branch_logits, embs = (
+            self.reliability_mgn.forward_detailed(x, targets=targets)
+        )
         rev_feature = self.grl(fused_feature)
         domain_logits = self.domain_discriminator(rev_feature)
 
@@ -106,6 +114,7 @@ class DomainGeneralizableModel(nn.Module):
             "fused_feature": fused_feature,
             "domain_logits": domain_logits,
             "weights": weights,
+            "branch_logits": branch_logits,
             "embs": embs,
         }
 

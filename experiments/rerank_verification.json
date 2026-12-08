@@ -1,0 +1,22 @@
+{
+  "checkpoint": "checkpoints/phase6_domain_generalizable.pth",
+  "dataset": "DukeMTMC-reID (2,228 query / 17,661 gallery)",
+  "standard": {
+    "rank1": 32.0,
+    "rank5": 47.4,
+    "rank10": 54.26,
+    "mAP": 17.32
+  },
+  "flip_tta": {
+    "rank1": 32.27,
+    "rank5": 48.07,
+    "rank10": 55.03,
+    "mAP": 18.04
+  },
+  "flip_tta_plus_rerank": {
+    "rank1": 39.32,
+    "rank5": 49.55,
+    "rank10": 55.39,
+    "mAP": 29.31
+  }
+}
