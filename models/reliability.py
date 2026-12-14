@@ -1,11 +1,18 @@
+"""Adaptive branch reliability estimator and fusion wrapper over `MultiGranularNet`."""
+
 import torch
+"""Adaptive branch reliability estimator and fusion wrapper over `MultiGranularNet`."""
+
 import torch.nn as nn
+"""Adaptive branch reliability estimator and fusion wrapper over `MultiGranularNet`."""
+
 import torch.nn.functional as F
 
 from .mgn import MultiGranularNet, build_mgn
 from .backbone import _weights_init_classifier
 
 class ReliabilityMGN(nn.Module):
+    """Phase 5 module that predicts per-sample reliability weights for MGN branches."""
 
     def __init__(self, mgn: MultiGranularNet, num_classes, hidden=128,
                  freeze_backbone=True, fused_logit_scale=1.0,
@@ -39,14 +46,14 @@ class ReliabilityMGN(nn.Module):
             self.mgn.eval()
 
     def train(self, mode=True):
-
+        """Keep the MGN backbone in eval mode when `freeze_backbone=True`."""
         super().train(mode)
         if self.freeze_backbone:
             self.mgn.eval()
         return self
 
     def _branch_outputs(self, x):
-
+        """Run MGN and return `(branch_logits, branch_embeddings)`."""
         if self.freeze_backbone:
             with torch.no_grad():
                 embs = self.mgn(x)
@@ -57,10 +64,11 @@ class ReliabilityMGN(nn.Module):
         return None, out
 
     def reliability(self, normed_cat):
-
+        """Map concatenated normalized branch features to simplex weights via softmax."""
         return torch.softmax(self.rel_mlp(normed_cat), dim=1)
 
     def _fuse(self, embs):
+        """L2-normalize each branch and compute their reliability-weighted sum."""
         normed = {b: F.normalize(embs[b], p=2, dim=1) for b in self.branch_names}
         cat = torch.cat([normed[b] for b in self.branch_names], dim=1)
         weights = self.reliability(cat)
@@ -71,6 +79,7 @@ class ReliabilityMGN(nn.Module):
         return fused, weights
 
     def _compute_fused_logits(self, fused, targets=None):
+        """Compute classification logits using either CosFace margin or scaled linear head."""
         if self.cosface_margin > 0.0:
             x_hat = F.normalize(fused.float(), p=2, dim=1)
             w_hat = F.normalize(self.cls_fused.weight.float(), p=2, dim=1)
@@ -85,7 +94,7 @@ class ReliabilityMGN(nn.Module):
         return self.cls_fused(fused * self.fused_logit_scale)
 
     def forward_detailed(self, x, targets=None):
-
+        """Return fused outputs alongside individual branch logits and embeddings."""
         branch_logits, embs = self._branch_outputs(x)
         fused, weights = self._fuse(embs)
         if not self.training:
@@ -93,7 +102,7 @@ class ReliabilityMGN(nn.Module):
         return self._compute_fused_logits(fused, targets=targets), fused, weights, branch_logits, embs
 
     def forward(self, x, targets=None):
-
+        """Return `(logits, fused, weights)` in train mode, or dict in eval mode."""
         _, embs = self._branch_outputs(x)
         fused, weights = self._fuse(embs)
 
@@ -102,10 +111,11 @@ class ReliabilityMGN(nn.Module):
         return self._compute_fused_logits(fused, targets=targets), fused, weights
 
     def trainable_parameters(self):
+        """Return only parameters with `requires_grad=True`."""
         return [p for p in self.parameters() if p.requires_grad]
 
 def build_reliability(cfg, num_classes):
-
+    """Build `ReliabilityMGN` wrapping a configured `MultiGranularNet`."""
     mgn = build_mgn(cfg, num_classes)
     m = cfg.get("model", {})
     return ReliabilityMGN(

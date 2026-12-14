@@ -1,8 +1,11 @@
+"""Market-1501 dataset parser producing `(path, person_id, camera_id)` splits."""
+
 import os
 import re
 import glob
 
 class Market1501:
+    """Parses Market-1501 train, query, and gallery directories (0-indexed cameras)."""
 
     _pattern = re.compile(r"([-\d]+)_c(\d)")
 
@@ -32,7 +35,7 @@ class Market1501:
             self.print_summary()
 
     def _check_before_run(self):
-
+        """Verify that dataset root and all three split directories exist."""
         required = {
             "dataset root": self.root,
             "train dir": self.train_dir,
@@ -49,7 +52,7 @@ class Market1501:
                 )
 
     def _parse_name(self, img_path):
-
+        """Extract `(pid, camid)` from Market-1501 filename (`camid` is 0-indexed)."""
         fname = os.path.basename(img_path)
         match = self._pattern.search(fname)
         if match is None:
@@ -63,7 +66,7 @@ class Market1501:
         return pid, camid
 
     def _process_dir(self, dir_path, relabel=False):
-
+        """Scan `.jpg` files in `dir_path`, skipping junk (`pid == -1`)."""
         img_paths = sorted(glob.glob(os.path.join(dir_path, "*.jpg")))
         if len(img_paths) == 0:
             raise FileNotFoundError(
@@ -94,6 +97,7 @@ class Market1501:
         return data, len(pid_container), len(data), len(cam_container), num_junk
 
     def print_summary(self):
+        """Print split counts (# IDs, # images, # cameras) to stdout."""
         print("=> Market-1501 loaded")
         print("  ----------------------------------------------")
         print("  subset   | # ids | # images | # cameras")

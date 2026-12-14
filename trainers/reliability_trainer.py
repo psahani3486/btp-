@@ -1,9 +1,13 @@
+"""Training loop for Phase 5 Adaptive Reliability Estimator."""
+
 import torch
 from tqdm import tqdm
 
 from utils.meters import AverageMeter, accuracy
 
 class ReliabilityTrainer:
+    """Trains `ReliabilityMGN` with ID, triplet, balance, and occlusion supervision losses."""
+
     def __init__(self, model, id_loss, triplet_loss, optimizer, scheduler,
                  device, use_amp=True, triplet_weight=1.0, balance_weight=0.0,
                  sup_weight=0.0, logger=None):
@@ -23,6 +27,7 @@ class ReliabilityTrainer:
         self.n_branches = len(self.branch_names)
 
     def train_one_epoch(self, loader, epoch, max_iters=None):
+        """Run one training epoch and log mean predicted branch reliability weights."""
         self.model.train()
         loss_m, id_m, tri_m, bal_m, sup_m, acc_m = (AverageMeter() for _ in range(6))
         w_m = [AverageMeter() for _ in self.branch_names]

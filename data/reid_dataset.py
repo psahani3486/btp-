@@ -1,9 +1,12 @@
+"""PyTorch Dataset wrapper for person Re-ID image samples."""
+
 from PIL import Image
 from torch.utils.data import Dataset
 
 class ReIDImageDataset(Dataset):
-    def __init__(self, data, transform=None, occ_supervisor=None):
+    """Loads RGB person images and optionally applies occlusion supervision."""
 
+    def __init__(self, data, transform=None, occ_supervisor=None):
         self.data = data
         self.transform = transform
         self.occ_supervisor = occ_supervisor
@@ -13,7 +16,7 @@ class ReIDImageDataset(Dataset):
 
     @staticmethod
     def _read_image(path):
-
+        """Open an image file and convert it to RGB."""
         return Image.open(path).convert("RGB")
 
     def __getitem__(self, index):

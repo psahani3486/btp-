@@ -1,3 +1,5 @@
+"""Inference engine for the live OmniSight Person Re-ID web demo."""
+
 import os
 import time
 import base64
@@ -13,7 +15,7 @@ from utils.config import load_config
 from data.dukemtmc import DukeMTMC
 
 def parse_duke_filename(filename):
-
+    """Extract `(person_id, camera_id)` from a DukeMTMC-reID image filename."""
     if not filename:
         return None, None
     base = os.path.basename(filename)
@@ -34,6 +36,8 @@ _MODEL_SPECS = [
 ]
 
 class ReIDEngine:
+    """Loads trained checkpoints, caches DukeMTMC gallery vectors, and runs occluded search."""
+
     def __init__(self, duke_root="DukeMTMC-reID", device=None):
         self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.duke_root = duke_root
@@ -138,7 +142,7 @@ class ReIDEngine:
         print(f"[Engine] Gallery indexed & cached successfully: {cat_feats.shape}")
 
     def get_sample_queries(self, count=16):
-
+        """Return up to `count` distinct pedestrian sample queries for the UI."""
         samples = []
         seen_pids = set()
         for path, pid, camid in self.dm.query:
@@ -155,7 +159,7 @@ class ReIDEngine:
         return samples
 
     def apply_synthetic_occlusion(self, pil_img, severity_pct=0.0):
-
+        """Overlay a centered gray occlusion box covering `severity_pct`% of the image."""
         if severity_pct <= 0:
             return pil_img
 
@@ -202,6 +206,7 @@ class ReIDEngine:
         query_camid=None,
         query_filename=None,
     ):
+        """Run adaptive and fixed-fusion gallery retrieval and return top-k matches + weights."""
         if model_key not in self.model_labels:
             model_key = self.current_model_key
 

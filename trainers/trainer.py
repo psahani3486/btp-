@@ -1,9 +1,12 @@
+"""Training loop for Phase 1/2 ResNet-50 baseline (ID + optional triplet loss)."""
+
 import torch
 from tqdm import tqdm
 
 from utils.meters import AverageMeter, accuracy
 
 class Phase1Trainer:
+    """AMP-enabled epoch trainer for `ResNet50Baseline`."""
 
     def __init__(self, model, id_loss, optimizer, scheduler, device,
                  use_amp=True, logger=None, triplet_loss=None, triplet_weight=1.0):
@@ -19,6 +22,7 @@ class Phase1Trainer:
         self.scaler = torch.amp.GradScaler("cuda", enabled=self.use_amp)
 
     def train_one_epoch(self, loader, epoch, max_iters=None):
+        """Run one training epoch and step the LR scheduler."""
         self.model.train()
         loss_meter = AverageMeter()
         id_meter = AverageMeter()

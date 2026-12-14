@@ -1,10 +1,12 @@
+"""Synthetic occlusion generator with analytical branch survival target weights."""
+
 import math
 import random
 
 import torch
 
 def _sample_box(H, W, min_area, max_area, aspect_range=(0.5, 2.0), max_attempts=100):
-
+    """Sample `(top, left, h, w)` within image bounds for the target area fraction."""
     area = H * W
     for _ in range(max_attempts):
         target = random.uniform(min_area, max_area) * area
@@ -18,7 +20,7 @@ def _sample_box(H, W, min_area, max_area, aspect_range=(0.5, 2.0), max_attempts=
     return None
 
 def _fill_box(img, box, fill, mean, std):
-
+    """Overwrite `box` region in normalized tensor `img` with the chosen fill pattern."""
     top, left, h, w = box
     C = img.shape[0]
     if fill == "random":
@@ -33,7 +35,7 @@ def _fill_box(img, box, fill, mean, std):
     return img
 
 def _overlap_frac(box, r0, r1, c0, c1):
-
+    """Fraction of cell `[r0:r1, c0:c1]` covered by `box`."""
     top, left, h, w = box
     b_r0, b_r1, b_c0, b_c1 = top, top + h, left, left + w
     inter_r = max(0, min(r1, b_r1) - max(r0, b_r0))
@@ -44,7 +46,7 @@ def _overlap_frac(box, r0, r1, c0, c1):
     return (inter_r * inter_c) / sub_area
 
 def target_reliability(box, H, W, num_stripes=4, fine_grid=(4, 2)):
-
+    """Compute normalized `[global, local, fine]` reliability targets from box overlap."""
     if box is None:
         return torch.full((3,), 1.0 / 3.0)
 
@@ -70,6 +72,7 @@ def target_reliability(box, H, W, num_stripes=4, fine_grid=(4, 2)):
     return s / total
 
 class OcclusionSupervisor:
+    """Applies synthetic occlusion and returns `(occluded_img, target_reliability)`."""
 
     def __init__(self, p=0.5, min_area=0.05, max_area=0.5, fill="mean",
                  mean=None, std=None, num_stripes=4, fine_grid=(4, 2),

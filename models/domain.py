@@ -1,14 +1,18 @@
+"""Adversarial domain generalization head (GRL + camera discriminator) for Phases 6-8."""
+
 import math
 import torch
 import torch.nn as nn
 from .reliability import ReliabilityMGN, build_reliability
 
 def compute_grl_alpha(progress: float, max_alpha: float = 1.0) -> float:
-
+    """DANN progressive schedule ramping GRL strength from 0 to `max_alpha`."""
     p = min(max(float(progress), 0.0), 1.0)
     return float(max_alpha * (2.0 / (1.0 + math.exp(-10.0 * p)) - 1.0))
 
 class GradientReversalFunction(torch.autograd.Function):
+    """Identity in forward pass; negates and scales gradients by `alpha` in backward."""
+
     @staticmethod
     def forward(ctx, x, alpha):
         ctx.alpha = alpha
@@ -19,6 +23,8 @@ class GradientReversalFunction(torch.autograd.Function):
         return grad_output.neg() * ctx.alpha, None
 
 class GradientReversalLayer(nn.Module):
+    """nn.Module wrapper around `GradientReversalFunction`."""
+
     def __init__(self, alpha=1.0):
         super().__init__()
         self.alpha = alpha
@@ -27,6 +33,7 @@ class GradientReversalLayer(nn.Module):
         return GradientReversalFunction.apply(x, self.alpha)
 
 class DomainDiscriminator(nn.Module):
+    """MLP classifier predicting camera/domain ID from fused Re-ID embeddings."""
 
     def __init__(self, in_dim=512, hidden_dim=256, num_domains=6, dropout=0.5):
         super().__init__()
@@ -42,6 +49,7 @@ class DomainDiscriminator(nn.Module):
         return self.net(x)
 
 class DomainGeneralizableModel(nn.Module):
+    """Combines `ReliabilityMGN` with GRL + `DomainDiscriminator` for domain invariance."""
 
     def __init__(self, reliability_mgn: ReliabilityMGN, num_domains=6,
                  hidden_dim=256, alpha=1.0, dropout=0.5):
@@ -59,10 +67,11 @@ class DomainGeneralizableModel(nn.Module):
         )
 
     def set_grl_alpha(self, alpha):
+        """Update the Gradient Reversal Layer scaling factor."""
         self.grl.alpha = alpha
 
     def forward(self, x, targets=None):
-
+        """Return identity + domain outputs in train mode, or reliability dict in eval."""
         if not self.training:
             return self.reliability_mgn(x)
 
@@ -82,6 +91,7 @@ class DomainGeneralizableModel(nn.Module):
         }
 
 def build_domain_model(cfg, num_classes):
+    """Instantiate `DomainGeneralizableModel` from config."""
     rel_mgn = build_reliability(cfg, num_classes)
     m_cfg = cfg.get("domain_model", {})
     num_domains = m_cfg.get("num_domains", 6)

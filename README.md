@@ -1,118 +1,132 @@
 # Multi-Granular Domain-Generalizable Person Re-Identification
 
-BTP research project. Goal: an **occlusion-aware, multi-granular** person
-Re-ID framework that **dynamically estimates the reliability** of global,
-local, and fine-grained features under occlusion, while learning
-**domain-generalizable** identity representations.
+An **occlusion-aware, multi-granular, domain-generalizable** Person Re-Identification (Re-ID) framework trained on **Market-1501** and evaluated zero-shot on **DukeMTMC-reID**.
 
-The work is built in phases. **Phases 0–5 are complete** (dataset pipeline →
-ResNet50 baseline → batch-hard triplet → synthetic occlusion → multi-granular
-model → adaptive reliability estimator ⭐, the main contribution). Phase 6
-(domain generalization) is next.
+The framework extracts features at three spatial granularities (**global** silhouette, **local** horizontal stripes, and **fine** grid patches), dynamically estimates per-branch **reliability weights** under occlusion, and enforces **domain invariance** via ResNet-50-IBN-a, MixStyle, GeM pooling, CosFace margin, and Gradient Reversal (GRL).
 
 ---
 
-## Architecture
+## System Architecture
 
-Diagrams live in [`docs/architecture/`](docs/architecture/) — editable
-[Mermaid](https://mermaid.js.org/) source plus rendered PNG/SVG (see the folder
-[README](docs/architecture/README.md) for the legend and how to regenerate):
-
-- **Full target system (Phases 0–10):**
-  [`full_architecture.png`](docs/architecture/full_architecture.png)
-  ([svg](docs/architecture/full_architecture.svg)) — data → shared ResNet50 →
-  global/local/fine branches → adaptive reliability estimator → adaptive fusion,
-  plus the planned domain-generalization head (GRL + discriminator).
-- **As built through Phase 5:**
-  [`phase5_architecture.png`](docs/architecture/phase5_architecture.png)
-  ([svg](docs/architecture/phase5_architecture.svg)) — the frozen multi-granular
-  backbone + the trained reliability MLP/fusion and the Phase-5 losses.
-
----
-
-## Project structure
-
+```mermaid
+flowchart LR
+    X["Input Image (256x128 or 384x128)"] --> B["Backbone: ResNet-50 / IBN-a (+ MixStyle)"]
+    B --> G["Global Pool (1x1) -> 512-d"]
+    B --> L["Local Stripes (4x1) -> 512-d"]
+    B --> F["Fine Grid (4x2) -> 512-d"]
+    G --> R["Reliability MLP (1536 -> 128 -> 3 softmax)"]
+    L --> R
+    F --> R
+    R -->|"w_g, w_l, w_f"| U["Adaptive Weighted Fusion (512-d)"]
+    U --> ID["ID Classifier / CosFace + Triplet Loss"]
+    U -->|"Gradient Reversal (GRL)"| D["Camera Domain Discriminator (6 cams)"]
 ```
-BTP-1/
-├── configs/            # YAML configs (hyperparameters live here, not in code)
-│   ├── market1501.yaml
-│   └── _dummy.yaml     # points at the synthetic smoke-test dataset
-├── data/               # data package (loader code) + storage sub-folders
-│   ├── market1501.py   # parse Market-1501 dir -> (path, pid, camid) lists
-│   ├── reid_dataset.py # torch Dataset -> {image, person_id, camera_id, path}
-│   ├── transforms.py   # train / test preprocessing
-│   ├── build.py        # config -> Datasets + DataLoaders
-│   ├── datasets/       # <-- put raw dataset archives here
-│   └── processed/
-├── utils/              # seeding, config loading, visualisation
-├── scripts/            # runnable entry points (validation, stats, dummy-gen)
-├── models/ losses/ trainers/ evaluation/   # (empty — later phases)
-├── experiments/ visualizations/ checkpoints/ logs/ notebooks/
-├── requirements.txt
+
+Pre-generated architecture and evaluation plots are stored in [`visualizations/`](visualizations/):
+- [`visualizations/full_system_architecture_phase8.png`](visualizations/full_system_architecture_phase8.png) — End-to-end Phase 8 architecture
+- [`visualizations/all_phases_progression.png`](visualizations/all_phases_progression.png) — Progression across Phases 1–8
+- [`visualizations/phase5_weights_vs_occlusion.png`](visualizations/phase5_weights_vs_occlusion.png) — Adaptive reliability weight shifts under occlusion
+
+---
+
+## Project Structure
+
+```text
+.
+├── app/                   # OmniSight FastAPI backend & interactive web demo UI
+│   ├── engine.py          # Checkpoint loader, DukeMTMC gallery cache, occluded search
+│   ├── main.py            # FastAPI endpoints (/api/samples, /api/search, /api/stats)
+│   └── static/index.html  # Frontend UI
+├── configs/               # YAML configs for every phase (_dummy.yaml .. phase8)
+├── data/                  # Dataset parsers (Market-1501, DukeMTMC), PK sampler, occlusion
+│   ├── market1501.py      # Market-1501 directory parser
+│   ├── dukemtmc.py        # DukeMTMC-reID directory parser
+│   ├── reid_dataset.py    # PyTorch Dataset wrapper
+│   ├── transforms.py      # Train/test preprocessing pipelines
+│   ├── occlusion.py       # Synthetic rectangular occlusion transform
+│   ├── occlusion_supervision.py # Analytical branch survival targets for reliability MLP
+│   ├── sampler.py         # RandomIdentitySampler (PK sampling)
+│   └── build.py           # Config -> Datasets & DataLoaders
+├── models/                # Backbone, MGN, Adaptive Reliability, IBN-a, MixStyle, GRL
+│   ├── __init__.py        # build_model(cfg, num_classes) factory
+│   ├── backbone.py        # ResNet-50 baseline + BNNeck
+│   ├── ibn_resnet.py      # ResNet-50-IBN-a (Instance + Batch Normalization)
+│   ├── mixstyle.py        # MixStyle feature-statistic mixing
+│   ├── mgn.py             # MultiGranularNet (Global / Local / Fine + AdaptiveGeM2d)
+│   ├── reliability.py     # ReliabilityMGN (adaptive MLP fusion + CosFace head)
+│   └── domain.py          # DomainGeneralizableModel (GRL + DomainDiscriminator)
+├── losses/                # Label-smoothed Cross-Entropy & Batch-Hard Triplet Loss
+├── trainers/              # AMP training loops & WarmupMultiStepLR / differential optimizers
+├── evaluation/            # CMC/mAP metrics, MGN/reliability eval, Flip-TTA, k-reciprocal rerank, alpha-QE
+├── scripts/               # Runnable training, evaluation, ablation, and verification scripts
+├── utils/                 # Config loader, seeding, ExperimentLogger, meters, plots
+├── checkpoints/           # Saved model weights (.pth)
+├── experiments/           # Logged JSON evaluation & ablation results
+├── visualizations/        # Architecture diagrams, ablation plots, qualitative retrieval grids
+├── requirements.txt       # Python dependencies
 └── README.md
 ```
 
-## Environment (already set up on this machine)
+---
 
-- Python 3.12.1, PyTorch 2.11.0+cu128, torchvision 0.26.0+cu128
-- GPU: NVIDIA RTX 3050 Laptop, **4 GB VRAM** (batch sizes kept modest)
-- CUDA available: yes
+## Phase Progression & Cross-Domain Benchmarks (Market-1501 → DukeMTMC-reID)
+
+Zero-shot evaluation on **DukeMTMC-reID** (2,228 queries / 17,661 gallery images) without target-domain fine-tuning (sourced from [`experiments/full_dukemtmc_ablation.json`](experiments/full_dukemtmc_ablation.json), [`experiments/phase7b_dukemtmc_rerank.json`](experiments/phase7b_dukemtmc_rerank.json), [`experiments/phase8_dukemtmc_rerank.json`](experiments/phase8_dukemtmc_rerank.json), and [`experiments/phase8_ensemble_dukemtmc.json`](experiments/phase8_ensemble_dukemtmc.json)):
+
+| Phase | Key Addition | Standard R1 | Standard mAP | + TTA / Re-Rank R1 | + Re-Rank / QE mAP |
+|------:|--------------|------------:|-------------:|-------------------:|-------------------:|
+| 1 | ResNet-50 Baseline (CE) | 20.69% | 11.15% | — | — |
+| 2 | + Batch-Hard Triplet Loss | 25.58% | 13.51% | — | — |
+| 4C | Multi-Granular Net (Fixed 1/1/1) | 31.37% | 16.92% | — | — |
+| 5 | + Adaptive Reliability MLP ⭐ | 31.73% | 17.17% | — | — |
+| 6 | + Domain Generalization (Frozen GRL) | 32.00% | 17.32% | 39.32% | 29.31% |
+| 7 | + ResNet-50-IBN-a & Unfrozen GRL | 38.24% | 22.85% | 43.40% | 33.75% |
+| 7B | + Scaled Logits & ColorJitter | 43.85% | 24.88% | 53.86% | 42.37% |
+| 8 | + MixStyle + GeM + 384x128 + CosFace | 47.44% | 25.89% | 57.23% | 46.90% |
+| **7B+8** | **Multi-Scale Ensemble (0.40 / 0.60)** | **51.75%** | **31.14%** | **59.83%** | **49.99%** |
 
 ---
 
-## Getting Market-1501
+## Quick Start & Verification Commands
 
-The dataset is **not** included and must be downloaded (~145 MB).
-
-1. Download `Market-1501-v15.09.15.zip` (the standard release).
-2. Extract it so the folder looks like:
-
-   ```
-   data/datasets/Market-1501-v15.09.15/
-   ├── bounding_box_train/     # 12,936 imgs, 751 ids
-   ├── bounding_box_test/      # gallery (incl. distractors + junk)
-   ├── query/                  # 3,368 imgs, 750 ids
-   └── ...
-   ```
-
-3. Confirm `dataset.root` in `configs/market1501.yaml` points at that folder.
-
----
-
-## Phase 0 — run it
-
-**Smoke test without the real dataset** (uses synthetic noise images to verify
-the loader code — produces NO research results):
-
+### 1. Environment Setup
 ```bash
+pip install -r requirements.txt
+```
+
+### 2. Validate Dataset & Pipeline (Phase 0)
+```bash
+# Fast synthetic smoke test (no dataset required after running make_dummy_market1501.py)
 python scripts/make_dummy_market1501.py
 python scripts/phase0_validate.py --config configs/_dummy.yaml
-```
 
-**Full validation once Market-1501 is in place:**
-
-```bash
+# Full Market-1501 dataset validation
 python scripts/phase0_validate.py --config configs/market1501.yaml
-python scripts/dataset_stats.py    --config configs/market1501.yaml
 ```
 
-Outputs:
-- console: split statistics, shape/dtype/range checks (PASS/FAIL)
-- `visualizations/phase0_sample_batch.png` — labelled sample grid
-- `visualizations/phase0_dataset_stats.png` — per-camera / per-id charts
+### 3. Training Entry Points
+```bash
+python scripts/train_phase1.py      --config configs/phase1_baseline.yaml
+python scripts/train_phase1.py      --config configs/phase2_triplet.yaml
+python scripts/train_mgn.py         --config configs/phase4_mgn.yaml
+python scripts/train_reliability.py --config configs/phase5_reliability.yaml
+python scripts/train_phase7_dg.py   --config configs/phase8_option2_mixstyle_gem.yaml
+```
 
----
+### 4. Evaluation & Ablation Scripts
+```bash
+python scripts/eval_occlusion.py    --config configs/phase2_triplet.yaml --checkpoint checkpoints/phase2_triplet.pth
+python scripts/eval_mgn.py          --config configs/phase4_mgn.yaml --checkpoint checkpoints/phase4_mgn.pth
+python scripts/eval_reliability.py  --config configs/phase5_reliability.yaml --checkpoint checkpoints/phase5_reliability_sup.pth
+python scripts/eval_domain.py       --duke_root DukeMTMC-reID
+python scripts/eval_rerank.py       --config configs/phase8_option2_mixstyle_gem.yaml --checkpoint checkpoints/phase8_option2_mixstyle_gem.pth
+```
 
-## Roadmap
-
-| Phase | Content | Status |
-|------:|---------|--------|
-| 0 | Environment + dataset pipeline | ✅ done |
-| 1 | ResNet50 Re-ID baseline (ID loss) | ✅ done |
-| 2 | Batch-hard triplet loss | ✅ done |
-| 3 | Synthetic occlusion pipeline | ✅ done |
-| 4 | Multi-granular features (global/local/fine) | ✅ done |
-| 5 | Adaptive feature reliability ⭐ | ✅ done (validated; adaptive > fixed under occlusion) |
-| 6 | Domain generalization (GRL + discriminator) | ✅ done (checkpoint verified & DukeMTMC evaluated) |
-| 7 | Combined framework & cross-domain eval | ✅ done (`scripts/eval_domain.py`) |
-| 8–10 | Ablations, visual figures, report generation | ✅ done (`visualizations/`, `report/`) |
+### 5. Launch the Interactive Web Demo
+```bash
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+Then open `http://127.0.0.1:8000` in your browser, or run the API verification suite in another terminal:
+```bash
+python scripts/test_end_to_end.py
+```

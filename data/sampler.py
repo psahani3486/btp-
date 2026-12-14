@@ -1,3 +1,5 @@
+"""PK-sampler yielding `P` identities with `K` instances per batch for triplet loss."""
+
 import copy
 import random
 from collections import defaultdict
@@ -6,8 +8,9 @@ import numpy as np
 from torch.utils.data import Sampler
 
 class RandomIdentitySampler(Sampler):
-    def __init__(self, data_source, batch_size, num_instances):
+    """Samples `batch_size // num_instances` PIDs per batch, `num_instances` images each."""
 
+    def __init__(self, data_source, batch_size, num_instances):
         if batch_size % num_instances != 0:
             raise ValueError(
                 f"[RandomIdentitySampler] batch_size ({batch_size}) must be "
@@ -30,7 +33,7 @@ class RandomIdentitySampler(Sampler):
             self.length += num - num % self.num_instances
 
     def __iter__(self):
-
+        """Shuffle per-PID chunks and yield flattened batch indices."""
         batch_idxs_dict = defaultdict(list)
         for pid in self.pids:
             idxs = copy.deepcopy(self.index_dic[pid])

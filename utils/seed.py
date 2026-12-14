@@ -1,3 +1,5 @@
+"""Reproducibility helper setting Python, NumPy, and PyTorch/CUDA RNG seeds."""
+
 import os
 import random
 
@@ -5,7 +7,7 @@ import numpy as np
 import torch
 
 def set_seed(seed=42, deterministic=True):
-
+    """Seed Python, NumPy, and PyTorch RNGs and configure cuDNN determinism."""
     os.environ["PYTHONHASHSEED"] = str(seed)
     random.seed(seed)
     np.random.seed(seed)

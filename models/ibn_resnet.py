@@ -1,9 +1,12 @@
+"""ResNet-50-IBN-a backbone combining Instance Normalization and Batch Normalization."""
+
 import math
 import torch
 import torch.nn as nn
 from torchvision.models import resnet50, ResNet50_Weights
 
 class IBN(nn.Module):
+    """Splits channels into InstanceNorm2d (style invariance) and BatchNorm2d (content)."""
 
     def __init__(self, planes, ratio=0.5):
         super().__init__()
@@ -18,6 +21,8 @@ class IBN(nn.Module):
         return torch.cat((out1, out2), dim=1)
 
 class IBNBottleneck(nn.Module):
+    """ResNet bottleneck block optionally using IBN on its first normalization layer."""
+
     expansion = 4
 
     def __init__(self, inplanes, planes, stride=1, downsample=None, ibn=False):
@@ -55,6 +60,8 @@ class IBNBottleneck(nn.Module):
         return self.relu(out)
 
 class ResNetIBN(nn.Module):
+    """ResNet-IBN-a feature extractor with configurable `last_stride`."""
+
     def __init__(self, layers=(3, 4, 6, 3), last_stride=1):
         super().__init__()
         self.inplanes = 64
@@ -93,7 +100,7 @@ class ResNetIBN(nn.Module):
         return nn.Sequential(*layers)
 
 def _load_imagenet_into_ibn(ibn_model):
-
+    """Copy ImageNet-1K ResNet-50 weights into `ResNetIBN`, splitting bn1 stats across IN/BN."""
     src_sd = resnet50(weights=ResNet50_Weights.IMAGENET1K_V1).state_dict()
     dst_sd = ibn_model.state_dict()
 
@@ -115,7 +122,7 @@ def _load_imagenet_into_ibn(ibn_model):
                 block.bn1.BN.running_var.copy_(src_sd[f"{prefix}.running_var"][half:])
 
 def resnet50_ibn_a(last_stride=1, pretrained=True):
-
+    """Construct a ResNet-50-IBN-a backbone, optionally initialized from ImageNet."""
     model = ResNetIBN(layers=(3, 4, 6, 3), last_stride=last_stride)
     if pretrained:
         _load_imagenet_into_ibn(model)

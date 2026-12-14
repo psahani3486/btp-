@@ -1,4 +1,7 @@
+"""Running average meter and top-1 classification accuracy helper."""
+
 class AverageMeter:
+    """Tracks the current value, weighted sum, count, and running average."""
 
     def __init__(self):
         self.reset()
@@ -16,7 +19,7 @@ class AverageMeter:
         self.avg = self.sum / max(self.count, 1)
 
 def accuracy(logits, targets):
-
+    """Compute top-1 classification accuracy in `[0, 1]`."""
     pred = logits.argmax(dim=1)
     correct = (pred == targets).sum().item()
     return correct / targets.size(0)

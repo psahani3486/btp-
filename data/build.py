@@ -1,3 +1,5 @@
+"""DataLoader builder assembling Market-1501 splits, transforms, and PK sampler."""
+
 from torch.utils.data import DataLoader
 
 from .market1501 import Market1501
@@ -7,7 +9,7 @@ from .sampler import RandomIdentitySampler
 from .occlusion_supervision import OcclusionSupervisor
 
 def build_dataloaders(cfg, verbose=True):
-
+    """Create `Market1501` dataset manager and train/query/gallery DataLoaders."""
     ds_cfg = cfg["dataset"]
     dm = Market1501(
         root=ds_cfg["root"],

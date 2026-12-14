@@ -1,4 +1,8 @@
+"""Training loop for Phases 6-8 adversarial domain-generalizable Re-ID."""
+
 import torch
+"""Training loop for Phases 6-8 adversarial domain-generalizable Re-ID."""
+
 import torch.nn as nn
 from tqdm import tqdm
 
@@ -6,6 +10,8 @@ from models.domain import compute_grl_alpha
 from utils.meters import AverageMeter, accuracy
 
 class DomainDGTrainer:
+    """Trains `DomainGeneralizableModel` with progressive GRL, branch aux, and occlusion losses."""
+
     def __init__(self, model, id_loss, triplet_loss, optimizer, scheduler,
                  device, max_epochs=30, use_amp=True, triplet_weight=1.0,
                  sup_weight=1.0, domain_weight=0.2, branch_aux_weight=0.5,
@@ -30,6 +36,7 @@ class DomainDGTrainer:
         self.branch_names = list(model.branch_names)
 
     def train_one_epoch(self, loader, epoch, max_iters=None):
+        """Run one epoch updating GRL alpha, optimizing ID/triplet/domain losses, and clipping grads."""
         self.model.train()
         loss_m, id_m, tri_m, sup_m, dom_m, acc_m, cam_acc_m = (
             AverageMeter() for _ in range(7)

@@ -1,9 +1,13 @@
+"""Training loop for Phase 4 Multi-Granular Network (global, local, fine)."""
+
 import torch
 from tqdm import tqdm
 
 from utils.meters import AverageMeter, accuracy
 
 class MGNTrainer:
+    """AMP-enabled trainer summing ID and batch-hard triplet losses across all branches."""
+
     def __init__(self, model, id_loss, triplet_loss, optimizer, scheduler,
                  device, use_amp=True, triplet_weight=1.0, logger=None):
         self.model = model
@@ -18,6 +22,7 @@ class MGNTrainer:
         self.scaler = torch.amp.GradScaler("cuda", enabled=self.use_amp)
 
     def train_one_epoch(self, loader, epoch, max_iters=None):
+        """Run one MGN training epoch and step the LR scheduler."""
         self.model.train()
         loss_m, id_m, tri_m, acc_m = (AverageMeter() for _ in range(4))
 

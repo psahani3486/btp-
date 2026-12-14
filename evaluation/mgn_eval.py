@@ -1,3 +1,5 @@
+"""Evaluation helpers for Multi-Granular Network (A/B/C branch fusion configs)."""
+
 import numpy as np
 import torch
 from tqdm import tqdm
@@ -13,7 +15,7 @@ FUSION_CONFIGS = {
 
 @torch.no_grad()
 def extract_mgn_features(model, loader, device, use_amp=False, desc="extract"):
-
+    """Extract per-branch feature dicts, person IDs, and camera IDs."""
     model.eval()
     branch_feats = {b: [] for b in model.branch_names}
     pids, camids = [], []
@@ -31,7 +33,7 @@ def extract_mgn_features(model, loader, device, use_amp=False, desc="extract"):
     return feats, np.concatenate(pids), np.concatenate(camids)
 
 def fuse(feats, branches, weights=None):
-
+    """L2-normalize and sum selected branches with optional per-sample `weights`."""
     fused = None
     for b in branches:
         f = torch.nn.functional.normalize(feats[b], p=2, dim=1)
@@ -44,7 +46,7 @@ def fuse(feats, branches, weights=None):
 
 def evaluate_configs(q_feats, q_pids, q_camids, g_feats, g_pids, g_camids,
                      configs=FUSION_CONFIGS):
-
+    """Evaluate each named branch combination in `configs`."""
     out = {}
     for name, branches in configs.items():
         qf = fuse(q_feats, branches)
@@ -58,7 +60,7 @@ def evaluate_configs(q_feats, q_pids, q_camids, g_feats, g_pids, g_camids,
 
 def evaluate_mgn(model, query_loader, gallery_loader, device, use_amp=False,
                  configs=FUSION_CONFIGS):
-
+    """Extract MGN branch features and score all fusion configurations."""
     qf, q_pids, q_camids = extract_mgn_features(model, query_loader, device,
                                                 use_amp, desc="query feats")
     gf, g_pids, g_camids = extract_mgn_features(model, gallery_loader, device,

@@ -1,11 +1,18 @@
+"""Multi-Granular Network (MGN) with global, stripe-local, and fine-grid branches."""
+
 import torch
+"""Multi-Granular Network (MGN) with global, stripe-local, and fine-grid branches."""
+
 import torch.nn as nn
+"""Multi-Granular Network (MGN) with global, stripe-local, and fine-grid branches."""
+
 import torch.nn.functional as F
 
 from .backbone import _build_resnet50, _weights_init_classifier, _weights_init_bn
 from .mixstyle import MixStyle
 
 class AdaptiveGeM2d(nn.Module):
+    """Generalized Mean Pooling (GeM) with a learnable exponent `p`."""
 
     def __init__(self, output_size=(1, 1), p=3.0, eps=1e-6):
         super().__init__()
@@ -14,6 +21,7 @@ class AdaptiveGeM2d(nn.Module):
         self.eps = float(eps)
 
     def forward(self, x):
+        """Pool spatial feature map `x` in float32 for numerical stability."""
         p = self.p.clamp(min=1.0, max=6.0)
         pooled = F.adaptive_avg_pool2d(
             x.float().clamp(min=self.eps).pow(p), self.output_size
@@ -21,7 +29,7 @@ class AdaptiveGeM2d(nn.Module):
         return pooled.to(dtype=x.dtype)
 
 def _make_branch(in_dim, embed_dim):
-
+    """Create a linear projection + BatchNorm1d reduction head for one branch."""
     reduce = nn.Linear(in_dim, embed_dim)
     nn.init.kaiming_normal_(reduce.weight, mode="fan_out")
     nn.init.constant_(reduce.bias, 0.0)
@@ -30,6 +38,8 @@ def _make_branch(in_dim, embed_dim):
     return reduce, bn
 
 class MultiGranularNet(nn.Module):
+    """Phase 4+ multi-granular Re-ID backbone producing global, local, and fine embeddings."""
+
     def __init__(self, num_classes, last_stride=1, pretrained=True,
                  embed_dim=512, num_stripes=4, fine_grid=(4, 2),
                  backbone_type="resnet50", use_mixstyle=False,
@@ -78,15 +88,18 @@ class MultiGranularNet(nn.Module):
             c.apply(_weights_init_classifier)
 
     def forward(self, x):
-
+        """Extract branch embeddings; also return per-branch logits while training."""
         M = self.base(x)
 
+        # Global silhouette branch (1x1)
         g = self.gap(M).flatten(1)
         eg = self.bn_g(self.reduce_g(g))
 
+        # Horizontal stripe local branch (num_stripes x 1)
         s = self.local_pool(M).flatten(1)
         el = self.bn_l(self.reduce_l(s))
 
+        # Fine-grained spatial grid branch (fine_grid[0] x fine_grid[1])
         p = self.fine_pool(M).flatten(1)
         ef = self.bn_f(self.reduce_f(p))
 
@@ -100,6 +113,7 @@ class MultiGranularNet(nn.Module):
         return logits, embs
 
 def build_mgn(cfg, num_classes):
+    """Instantiate `MultiGranularNet` from config."""
     m = cfg.get("model", {})
     return MultiGranularNet(
         num_classes=num_classes,

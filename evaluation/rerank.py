@@ -1,10 +1,12 @@
+"""Inference post-processing: Horizontal Flip TTA, k-Reciprocal Re-Ranking, and alpha-QE."""
+
 import numpy as np
 import torch
 import torch.nn.functional as F
 
 @torch.no_grad()
 def extract_features_tta(model, loader, device, kind="domain", use_amp=True, flip_tta=True):
-
+    """Extract L2-normalized features with optional horizontal-flip test-time augmentation."""
     model.eval()
     feats, pids, camids = [], [], []
 
@@ -37,7 +39,7 @@ def extract_features_tta(model, loader, device, kind="domain", use_amp=True, fli
     return torch.cat(feats, dim=0), np.concatenate(pids), np.concatenate(camids)
 
 def _pairwise_sq_euclidean(feat_tensor, device=None):
-
+    """Compute squared Euclidean distance matrix for L2-normalized vectors via cosine similarity."""
     if device is not None and device.type == "cuda":
         x = F.normalize(feat_tensor.to(device), p=2, dim=1)
         sim = x @ x.t()
@@ -49,7 +51,7 @@ def _pairwise_sq_euclidean(feat_tensor, device=None):
     return dist.astype(np.float32)
 
 def k_reciprocal_rerank(q_feats, g_feats, k1=20, k2=6, lambda_value=0.3, device=None):
-
+    """Zhong et al. (CVPR 2017) k-reciprocal re-ranking combining Jaccard and original distance."""
     if isinstance(q_feats, np.ndarray):
         q_feats = torch.from_numpy(q_feats)
     if isinstance(g_feats, np.ndarray):
@@ -122,7 +124,7 @@ def k_reciprocal_rerank(q_feats, g_feats, k1=20, k2=6, lambda_value=0.3, device=
 
 @torch.no_grad()
 def alpha_query_expansion(q_feats, g_feats, top_k=10, alpha=3.0, device=None):
-
+    """Refine query and gallery features via similarity-powered weighted neighbor aggregation."""
     if isinstance(q_feats, np.ndarray):
         q_feats = torch.from_numpy(q_feats)
     if isinstance(g_feats, np.ndarray):

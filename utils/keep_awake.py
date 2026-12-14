@@ -1,7 +1,9 @@
+"""Windows power-management helper to keep the system awake during long training runs."""
+
 import sys
 
 def keep_awake():
-
+    """Prevent Windows system sleep during training via `SetThreadExecutionState`."""
     if sys.platform != "win32":
         return False
     try:

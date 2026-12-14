@@ -1,8 +1,11 @@
+"""DukeMTMC-reID dataset parser for cross-domain zero-shot evaluation."""
+
 import os
 import re
 import glob
 
 class DukeMTMC:
+    """Parses DukeMTMC-reID train, query, and gallery directories."""
 
     _pattern = re.compile(r"([-\d]+)_c(\d)")
 
@@ -34,6 +37,7 @@ class DukeMTMC:
             print("=" * 60)
 
     def _process_dir(self, dir_path, relabel=False):
+        """Scan `.jpg` files in `dir_path`, skipping junk (`pid == -1`)."""
         if not os.path.isdir(dir_path):
             return []
         img_paths = glob.glob(os.path.join(dir_path, "*.jpg"))

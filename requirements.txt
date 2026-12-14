@@ -16,3 +16,8 @@ matplotlib
 tqdm
 scikit-learn
 pyyaml
+
+# Live web demo (app/main.py)
+fastapi
+uvicorn
+python-multipart

@@ -1,9 +1,11 @@
+"""Training and evaluation image preprocessing pipelines."""
+
 import torchvision.transforms as T
 
 from .occlusion import RectangleOcclusion
 
 def build_transforms(cfg, is_train):
-
+    """Construct train (augmented) or test (deterministic) torchvision transform pipeline."""
     h = cfg["input"]["height"]
     w = cfg["input"]["width"]
     mean = cfg["input"]["pixel_mean"]

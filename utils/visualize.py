@@ -1,3 +1,5 @@
+"""Matplotlib visualization helpers for dataset inspection, retrieval grids, and ablation curves."""
+
 import os
 
 import numpy as np
@@ -8,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 def _denormalise(img_tensor, mean, std):
-
+    """Reverse ImageNet normalization and return an `(H, W, 3)` float numpy image in `[0, 1]`."""
     mean = torch.tensor(mean).view(3, 1, 1)
     std = torch.tensor(std).view(3, 1, 1)
     img = img_tensor.cpu() * std + mean
@@ -16,7 +18,7 @@ def _denormalise(img_tensor, mean, std):
     return img.permute(1, 2, 0).numpy()
 
 def save_sample_grid(loader, cfg, out_path, n=8):
-
+    """Save a grid of preprocessed sample images from `loader`."""
     batch = next(iter(loader))
     images = batch["image"]
     pids = batch["person_id"]
@@ -47,7 +49,7 @@ def save_sample_grid(loader, cfg, out_path, n=8):
     return out_path
 
 def save_retrieval_grid(cache, out_path, num_queries=6, topk=10, seed=0):
-
+    """Save top-k gallery retrieval results (green=correct, red=wrong) for random queries."""
     distmat = cache["distmat"]
     q_pids, g_pids = cache["q_pids"], cache["g_pids"]
     q_camids, g_camids = cache["q_camids"], cache["g_camids"]
@@ -98,7 +100,7 @@ def save_retrieval_grid(cache, out_path, num_queries=6, topk=10, seed=0):
 
 def save_occlusion_examples_grid(query_data, cfg, buckets, out_path,
                                  num_examples=6, seed=0, fill="mean"):
-
+    """Save sample query images across all occlusion severity buckets."""
     import random as _random
     import torchvision.transforms as T
     from data.occlusion import RectangleOcclusion
@@ -137,7 +139,7 @@ def save_occlusion_examples_grid(query_data, cfg, buckets, out_path,
     return out_path
 
 def save_occlusion_curve(results, out_path):
-
+    """Plot Rank-1 and mAP degradation across occlusion severity levels."""
     labels = [r["label"] for r in results]
     x = list(range(len(labels)))
     rank1 = [r["rank1"] * 100 for r in results]
@@ -164,7 +166,7 @@ def save_occlusion_curve(results, out_path):
     return out_path
 
 def save_mgn_occlusion_curves(results_by_config, out_path, metric="rank1"):
-
+    """Plot Rank-1 or mAP across occlusion levels for MGN A/B/C configurations."""
     fig, ax = plt.subplots(figsize=(7.5, 4.8))
     markers = {"A_global": "o-", "B_global_local": "s-", "C_global_local_fine": "^-"}
     nice = {"A_global": "A: global", "B_global_local": "B: global+local",
@@ -187,7 +189,7 @@ def save_mgn_occlusion_curves(results_by_config, out_path, metric="rank1"):
     return out_path
 
 def save_fixed_vs_adaptive_curves(results, out_path, metric="rank1"):
-
+    """Compare fixed equal fusion vs learned adaptive reliability fusion across occlusion."""
     labels = [r["label"] for r in results]
     x = list(range(len(labels)))
     fixed = [r["fixed"][metric] * 100 for r in results]
@@ -212,7 +214,7 @@ def save_fixed_vs_adaptive_curves(results, out_path, metric="rank1"):
     return out_path
 
 def save_reliability_weights_curve(weights_by_severity, branch_names, out_path):
-
+    """Plot how mean branch reliability weights shift as occlusion severity increases."""
     labels = [r["label"] for r in weights_by_severity]
     x = list(range(len(labels)))
     markers = ["o", "s", "^"]
@@ -243,7 +245,7 @@ def save_reliability_weights_curve(weights_by_severity, branch_names, out_path):
     return out_path
 
 def save_split_statistics_plot(dm, out_path):
-
+    """Plot per-camera image counts and per-identity image histogram for train split."""
     cam_counts = {}
     id_counts = {}
     for _, pid, camid in dm.train:

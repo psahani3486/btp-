@@ -1,3 +1,5 @@
+"""Experiment directory logger writing text logs and JSON epoch metrics."""
+
 import json
 import os
 import time
@@ -6,8 +8,9 @@ from datetime import datetime
 import yaml
 
 class ExperimentLogger:
-    def __init__(self, root, exp_name, cfg, resume_dir=None):
+    """Manages experiment run directories (`config.yaml`, `train_log.txt`, `metrics.json`)."""
 
+    def __init__(self, root, exp_name, cfg, resume_dir=None):
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         resuming = resume_dir is not None and os.path.isdir(resume_dir)
         self.exp_dir = resume_dir if resuming else os.path.join(root, f"{exp_name}_{ts}")
@@ -47,7 +50,7 @@ class ExperimentLogger:
             self.log(f"Experiment dir: {self.exp_dir}")
 
     def log(self, msg):
-
+        """Print a timestamped message and append it to `train_log.txt`."""
         line = f"[{datetime.now().strftime('%H:%M:%S')}] {msg}"
         print(line)
         with open(self.txt_path, "a", encoding="utf-8") as f:
@@ -58,7 +61,7 @@ class ExperimentLogger:
         return round(self._base_elapsed + (time.time() - self._t0), 1)
 
     def log_epoch(self, epoch, **kv):
-
+        """Record per-epoch metrics and flush `metrics.json`."""
         entry = {"epoch": epoch, **kv}
         self.record["epochs"].append(entry)
 

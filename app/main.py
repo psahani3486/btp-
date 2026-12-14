@@ -1,3 +1,5 @@
+"""FastAPI backend serving the OmniSight Re-ID demo UI and search endpoints."""
+
 import os
 import io
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
@@ -26,6 +28,7 @@ app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 @app.get("/")
 def read_root():
+    """Serve the frontend SPA entry point."""
     index_file = os.path.join(static_dir, "index.html")
     if os.path.exists(index_file):
         return FileResponse(
@@ -40,7 +43,7 @@ def read_root():
 
 @app.get("/api/samples")
 def get_samples():
-
+    """Return sample pedestrian query images from DukeMTMC-reID."""
     return engine.get_sample_queries(count=16)
 
 @app.post("/api/search")
@@ -52,6 +55,7 @@ async def search_pedestrian(
     model_key: str = Form("ensemble_7b_8"),
     top_k: int = Form(10),
 ):
+    """Search the DukeMTMC gallery with optional synthetic occlusion on the query."""
     try:
         gt_camid = None
         q_filename = None
@@ -112,6 +116,7 @@ def get_visualization(filename: str):
 
 @app.get("/api/stats")
 def get_stats():
+    """Return available models, gallery size, and verified cross-domain benchmarks."""
     return {
         "dataset": "Market-1501 (Source) -> DukeMTMC-reID (Zero-Shot Target)",
         "models_available": list(engine.model_labels.keys()),

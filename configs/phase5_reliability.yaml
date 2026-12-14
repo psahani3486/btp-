@@ -5,7 +5,7 @@ phase4_checkpoint: checkpoints/phase4_mgn.pth
 
 dataset:
   name: market1501
-  root: data/datasets/Market-1501-v15.09.15
+  root: Market-1501-v15.09.15
   train_dir:   bounding_box_train
   query_dir:   query
   gallery_dir: bounding_box_test

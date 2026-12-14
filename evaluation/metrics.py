@@ -1,7 +1,9 @@
+"""Standard Market-1501 / DukeMTMC-reID CMC and mAP evaluation metrics."""
+
 import numpy as np
 
 def eval_market1501(distmat, q_pids, g_pids, q_camids, g_camids, max_rank=50):
-
+    """Compute CMC curve and mAP, excluding same-PID same-camera gallery distractors."""
     distmat = np.asarray(distmat)
     q_pids = np.asarray(q_pids)
     g_pids = np.asarray(g_pids)

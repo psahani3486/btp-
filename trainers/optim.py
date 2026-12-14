@@ -1,9 +1,13 @@
+"""Optimizers and WarmupMultiStepLR learning-rate schedulers."""
+
 from bisect import bisect_right
 
 import torch
 from torch.optim.lr_scheduler import _LRScheduler
 
 class WarmupMultiStepLR(_LRScheduler):
+    """Linear LR warmup followed by multi-step multiplicative decay."""
+
     def __init__(self, optimizer, milestones, gamma=0.1,
                  warmup_factor=0.01, warmup_epochs=10, last_epoch=-1):
         self.milestones = sorted(milestones)
@@ -24,6 +28,7 @@ class WarmupMultiStepLR(_LRScheduler):
         return [base_lr * factor * decay for base_lr in self.base_lrs]
 
 def build_optimizer(cfg, model):
+    """Build Adam or SGD optimizer with uniform learning rate."""
     o = cfg.get("optim", {})
     lr = o.get("base_lr", 3.5e-4)
     wd = o.get("weight_decay", 5e-4)
@@ -36,7 +41,7 @@ def build_optimizer(cfg, model):
     raise ValueError(f"[optim] Unknown optimizer '{name}' (use 'adam' or 'sgd').")
 
 def build_differential_optimizer(cfg, model, backbone_prefix="reliability_mgn.mgn."):
-
+    """Build optimizer using a scaled LR for the backbone and full LR for new heads."""
     o = cfg.get("optim", {})
     lr = o.get("base_lr", 3.5e-4)
     backbone_scale = o.get("backbone_lr_scale", 0.1)
@@ -66,6 +71,7 @@ def build_differential_optimizer(cfg, model, backbone_prefix="reliability_mgn.mg
     raise ValueError(f"[optim] Unknown optimizer '{name}' (use 'adam' or 'sgd').")
 
 def build_scheduler(cfg, optimizer):
+    """Instantiate `WarmupMultiStepLR` from config."""
     o = cfg.get("optim", {})
     return WarmupMultiStepLR(
         optimizer,

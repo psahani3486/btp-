@@ -1,8 +1,12 @@
+"""MixStyle domain generalization regularization (Zhou et al., ICLR 2021)."""
+
 import random
 import torch
 import torch.nn as nn
 
 class MixStyle(nn.Module):
+    """Probabilistically mixes channel-wise feature statistics across batch samples during training."""
+
     def __init__(self, p=0.5, alpha=0.1, eps=1e-6):
         super().__init__()
         self.p = float(p)

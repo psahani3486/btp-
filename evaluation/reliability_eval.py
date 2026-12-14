@@ -1,3 +1,5 @@
+"""Evaluation helpers comparing fixed equal fusion vs learned reliability weights."""
+
 import numpy as np
 import torch
 from tqdm import tqdm
@@ -8,7 +10,7 @@ from .mgn_eval import fuse
 
 @torch.no_grad()
 def extract_reliability_features(model, loader, device, use_amp=False, desc="extract"):
-
+    """Extract per-branch embeddings, predicted reliability weights, PIDs, and camIDs."""
     model.eval()
     branch_feats = {b: [] for b in model.branch_names}
     weights, pids, camids = [], [], []
@@ -28,13 +30,13 @@ def extract_reliability_features(model, loader, device, use_amp=False, desc="ext
             np.concatenate(pids), np.concatenate(camids))
 
 def _weights_dict(branch_names, weights):
-
+    """Convert `(N, B)` weight tensor into `{branch_name: (N,)}` dictionary."""
     return {b: weights[:, i] for i, b in enumerate(branch_names)}
 
 def score_fixed_vs_adaptive(branch_names,
                             q_feats, q_weights, q_pids, q_camids,
                             g_feats, g_weights, g_pids, g_camids):
-
+    """Evaluate both equal-weight (`fixed`) and reliability-weighted (`adaptive`) fusion."""
     out = {}
 
     qf = fuse(q_feats, branch_names, weights=None)

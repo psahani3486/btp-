@@ -1,3 +1,5 @@
+"""Model factory and exports for all Re-ID architecture phases."""
+
 from .backbone import ResNet50Baseline, build_model as build_baseline
 from .mgn import MultiGranularNet, build_mgn
 from .reliability import ReliabilityMGN, build_reliability
@@ -16,7 +18,7 @@ __all__ = [
 ]
 
 def build_model(cfg, num_classes):
-
+    """Instantiate the configured model architecture for `num_classes` identities."""
     name = cfg.get("model", {}).get("name", "resnet50_baseline")
     if name in ("resnet50_baseline", "baseline"):
         return build_baseline(cfg, num_classes)
