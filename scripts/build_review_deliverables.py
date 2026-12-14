@@ -1,8 +1,3 @@
-"""
-Generate Project Review Report (.docx) and Presentation (.pptx)
-using 100% verified metrics, checkpoints, and generated visualizations.
-"""
-
 import json
 import os
 from docx import Document
@@ -18,7 +13,6 @@ from pptx.dml.color import RGBColor as PptxRGB
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.enum.shapes import MSO_SHAPE
 
-
 def load_verified_sweep():
     path = "experiments/verified_weights_sweep.json"
     if os.path.exists(path):
@@ -26,15 +20,9 @@ def load_verified_sweep():
             return json.load(f)
     return {"records": []}
 
-
-# =============================================================================
-# PART 1: BUILD WORD REPORT (.docx)
-# =============================================================================
-
 def _shade_cell(cell, fill_hex):
     shading = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{fill_hex}"/>')
     cell._tc.get_or_add_tcPr().append(shading)
-
 
 def _set_cell_margins(cell, top=80, bottom=80, left=120, right=120):
     tcPr = cell._tc.get_or_add_tcPr()
@@ -45,7 +33,6 @@ def _set_cell_margins(cell, top=80, bottom=80, left=120, right=120):
         node.set(qn("w:type"), "dxa")
         tcMar.append(node)
     tcPr.append(tcMar)
-
 
 def _style_table(table, col_widths=None):
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -70,7 +57,6 @@ def _style_table(table, col_widths=None):
                         r.font.size = Pt(9.2)
                         r.font.color.rgb = DocxRGB(30, 41, 59)
 
-
 def _add_heading(doc, text, level=1):
     h = doc.add_heading(text, level=level)
     for run in h.runs:
@@ -84,7 +70,6 @@ def _add_heading(doc, text, level=1):
             run.font.color.rgb = DocxRGB(30, 58, 138)
             run.bold = True
     return h
-
 
 def _add_para(doc, text, space_after=6, bold_prefix=None):
     p = doc.add_paragraph()
@@ -102,7 +87,6 @@ def _add_para(doc, text, space_after=6, bold_prefix=None):
     r.font.color.rgb = DocxRGB(30, 41, 59)
     return p
 
-
 def _add_bullet(doc, bold_lead, text):
     p = doc.add_paragraph(style="List Bullet")
     p.paragraph_format.line_spacing = 1.15
@@ -119,7 +103,6 @@ def _add_bullet(doc, bold_lead, text):
     r1.font.color.rgb = DocxRGB(30, 41, 59)
     return p
 
-
 def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.docx"):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     doc = Document()
@@ -130,7 +113,6 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
         section.left_margin = Inches(0.9)
         section.right_margin = Inches(0.9)
 
-    # ---------------- TITLE PAGE ----------------
     p_inst = doc.add_paragraph()
     p_inst.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_inst.paragraph_format.space_before = Pt(36)
@@ -190,7 +172,6 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
 
     doc.add_page_break()
 
-    # ---------------- TABLE OF CONTENTS ----------------
     _add_heading(doc, "Table of Contents", level=1)
     toc_items = [
         "1. Introduction",
@@ -216,7 +197,6 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
 
     doc.add_page_break()
 
-    # ---------------- 1. INTRODUCTION ----------------
     _add_heading(doc, "1. Introduction", level=1)
     _add_para(
         doc,
@@ -233,7 +213,6 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
         "illumination, viewpoint, and background cause models trained on one camera network to degrade on unseen environments."
     )
 
-    # ---------------- 2. MOTIVATION ----------------
     _add_heading(doc, "2. Motivation", level=1)
     _add_para(
         doc,
@@ -251,7 +230,6 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
         "reliability estimator paired with domain-invariant representation learning."
     )
 
-    # ---------------- 3. LITERATURE SURVEY ----------------
     _add_heading(doc, "3. Literature Survey", level=1)
     _add_para(
         doc,
@@ -292,7 +270,6 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
             t_lit.rows[r_i].cells[c_i].text = val
     _style_table(t_lit, col_widths=[1.3, 1.7, 2.0, 1.7])
 
-    # ---------------- 4. PROBLEM STATEMENT ----------------
     _add_heading(doc, "4. Problem Statement", level=1)
     p_ps = doc.add_paragraph()
     p_ps.paragraph_format.left_indent = Inches(0.25)
@@ -310,7 +287,6 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
     rps.font.size = Pt(10.8)
     rps.font.color.rgb = DocxRGB(30, 58, 138)
 
-    # ---------------- 5. OBJECTIVE AND METHODOLOGY ----------------
     _add_heading(doc, "5. Objective and Methodology", level=1)
 
     _add_heading(doc, "5.1 Project Objectives", level=2)
@@ -386,7 +362,6 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
     _add_bullet(doc, "Composite Training Objective: ",
                 "L_total = L_ID(CE) + 1.0 * L_triplet(margin=0.3) + 1.0 * L_sup(soft-CE vs target_R) + 0.1 * L_domain(GRL + Discriminator).")
 
-    # ---------------- 6. EXPERIMENTAL RESULTS ----------------
     _add_heading(doc, "6. Experimental Results & Live System Verification", level=1)
 
     _add_heading(doc, "6.1 Verified Phase 6 Model Performance (Market-1501 Checkpoint)", level=2)
@@ -453,13 +428,11 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
         p_cap4.runs[0].italic = True
         p_cap4.runs[0].font.size = Pt(9.2)
 
-    # ---------------- 7. SIMULATION PLATFORM ----------------
     _add_heading(doc, "7. Simulation Platform & Software Stack", level=1)
     _add_bullet(doc, "Training Hardware Target: ", "NVIDIA RTX 3050 Laptop GPU (4 GB VRAM), batch size 32, Mixed Precision (AMP).")
     _add_bullet(doc, "Deep Learning Framework: ", "Python 3.12+, PyTorch (2.11.0+cu128 target), TorchVision, NumPy, Pillow, OpenCV, Matplotlib.")
     _add_bullet(doc, "Deployment & Demo Stack: ", "FastAPI + Uvicorn REST API, pre-cached 512-d gallery vectors, HTML5/Tailwind CSS interactive UI.")
 
-    # ---------------- 8. LIMITATIONS & FUTURE SCOPE ----------------
     _add_heading(doc, "8. Limitations and Future Scope", level=1)
     _add_bullet(doc, "Single-Source Camera-Adversarial DG: ",
                 "The discriminator was trained across Market-1501's 6 cameras (cam_acc=72.81%). Training jointly on multi-source datasets (Market-1501 + CUHK03) and tuning progressive GRL schedules will further reduce domain bias.")
@@ -470,7 +443,6 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
     _add_bullet(doc, "Zero-Retraining Retrieval Boosts & Backbone Upgrades: ",
                 "Adding Horizontal Flip-TTA, k-Reciprocal Re-Ranking, ResNet50-IBN-a / MixStyle, or Vision Transformer (TransReID / CLIP-ReID) backbones are immediate future enhancements.")
 
-    # ---------------- 9. CONCLUSION & REFERENCES ----------------
     _add_heading(doc, "9. Conclusion", level=1)
     _add_para(
         doc,
@@ -507,11 +479,6 @@ def build_docx_report(sweep_data, out_path="report/BTP_Project_Review_Report.doc
     doc.save(out_path)
     print(f"Generated DOCX Report -> {out_path}")
 
-
-# =============================================================================
-# PART 2: BUILD POWERPOINT PRESENTATION (.pptx)
-# =============================================================================
-
 NAVY = PptxRGB(15, 23, 42)
 BLUE = PptxRGB(37, 99, 235)
 INDIGO = PptxRGB(67, 56, 202)
@@ -523,15 +490,13 @@ EMERALD = PptxRGB(5, 150, 105)
 AMBER = PptxRGB(217, 119, 6)
 BORDER = PptxRGB(203, 213, 225)
 
-
 def _add_slide_header(slide, title, subtitle="", slide_num=None):
-    # Top navy bar
+
     bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, PptxIn(0), PptxIn(0), PptxIn(13.333), PptxIn(1.05))
     bar.fill.solid()
     bar.fill.fore_color.rgb = NAVY
     bar.line.fill.background()
 
-    # Blue accent strip
     strip = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, PptxIn(0), PptxIn(1.05), PptxIn(13.333), PptxIn(0.06))
     strip.fill.solid()
     strip.fill.fore_color.rgb = BLUE
@@ -556,7 +521,6 @@ def _add_slide_header(slide, title, subtitle="", slide_num=None):
         r2.font.size = PptxPt(12)
         r2.font.color.rgb = PptxRGB(148, 163, 184)
 
-    # Footer
     ft = slide.shapes.add_textbox(PptxIn(0.55), PptxIn(7.12), PptxIn(12.2), PptxIn(0.3))
     fp = ft.text_frame.paragraphs[0]
     fr = fp.add_run()
@@ -565,7 +529,6 @@ def _add_slide_header(slide, title, subtitle="", slide_num=None):
     fr.font.size = PptxPt(9.5)
     fr.font.color.rgb = MUTED
 
-
 def _add_card(slide, left, top, width, height, title, bullets, accent_color=BLUE, bg_color=LIGHT_BG):
     card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, PptxIn(left), PptxIn(top), PptxIn(width), PptxIn(height))
     card.fill.solid()
@@ -573,7 +536,6 @@ def _add_card(slide, left, top, width, height, title, bullets, accent_color=BLUE
     card.line.color.rgb = BORDER
     card.line.width = PptxPt(1)
 
-    # Top accent bar on card
     top_bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, PptxIn(left + 0.08), PptxIn(top), PptxIn(width - 0.16), PptxIn(0.07))
     top_bar.fill.solid()
     top_bar.fill.fore_color.rgb = accent_color
@@ -615,7 +577,6 @@ def _add_card(slide, left, top, width, height, title, bullets, accent_color=BLUE
             r.font.size = PptxPt(12.5)
             r.font.color.rgb = SLATE
 
-
 def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Presentation.pptx"):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     prs = Presentation()
@@ -623,7 +584,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
     prs.slide_height = PptxIn(7.5)
     blank = prs.slide_layouts[6]
 
-    # ---------------- SLIDE 1: TITLE ----------------
     s1 = prs.slides.add_slide(blank)
     bg = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, PptxIn(0), PptxIn(0), PptxIn(13.333), PptxIn(7.5))
     bg.fill.solid()
@@ -662,7 +622,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
     r4.text = "Submitted by:\nGourav Singh (2023UCM2336)   •   Pankaj (2023UCM2368)   •   Ansh Kumar (2023UCM2384)"
     r4.font.name = "Calibri"; r4.font.size = PptxPt(15); r4.font.bold = True; r4.font.color.rgb = PptxRGB(148, 163, 184)
 
-    # ---------------- SLIDE 2: MOTIVATION ----------------
     s2 = prs.slides.add_slide(blank)
     _add_slide_header(s2, "Motivation & Real-World Challenges", "Why standard Person Re-ID fails in unconstrained surveillance", 2)
     _add_card(s2, 0.55, 1.45, 5.9, 5.35, "Two Coupled Surveillance Bottlenecks", [
@@ -676,7 +635,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
         ("Unified Goal:", "Predict per-image feature reliability dynamically while removing camera bias via adversarial learning."),
     ], accent_color=BLUE)
 
-    # ---------------- SLIDE 3: LITERATURE SURVEY ----------------
     s3 = prs.slides.add_slide(blank)
     _add_slide_header(s3, "Literature Survey & Research Gaps", "Synthesis of 8 key papers across Occluded & Domain-Generalizable Re-ID", 3)
     rows = [
@@ -709,7 +667,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
                 if c_i == 0:
                     p.font.bold = True
 
-    # ---------------- SLIDE 4: PROBLEM STATEMENT & OBJECTIVES ----------------
     s4 = prs.slides.add_slide(blank)
     _add_slide_header(s4, "Problem Statement & Engineering Objectives", "Formal scope and design criteria", 4)
 
@@ -738,13 +695,11 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
         ("Phases 5–6:", "Adaptive Reliability Estimator (MLP) & GRL Domain Discriminator."),
     ], accent_color=INDIGO)
 
-    # ---------------- SLIDE 5: ARCHITECTURE ----------------
     s5 = prs.slides.add_slide(blank)
     _add_slide_header(s5, "Proposed System Architecture", "End-to-end flow from 256x128 input to adaptive fusion & GRL domain alignment", 5)
     if os.path.exists("visualizations/architecture_diagram.png"):
         s5.shapes.add_picture("visualizations/architecture_diagram.png", PptxIn(0.6), PptxIn(1.28), width=PptxIn(12.1))
 
-    # ---------------- SLIDE 6: MULTI-GRANULAR & LOSSES ----------------
     s6 = prs.slides.add_slide(blank)
     _add_slide_header(s6, "Multi-Granular Extraction & Metric Learning", "Shared ResNet-50 backbone with three complementary spatial branches", 6)
     _add_card(s6, 0.55, 1.45, 5.95, 5.35, "Three Feature Granularities (models/mgn.py)", [
@@ -760,7 +715,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
         ("Independent Branch Losses:", "Each branch gets its own BN + classifier in Phase 4 so all 3 are discriminative."),
     ], accent_color=EMERALD)
 
-    # ---------------- SLIDE 7: ADAPTIVE RELIABILITY ----------------
     s7 = prs.slides.add_slide(blank)
     _add_slide_header(s7, "Adaptive Feature Reliability Estimator (Main Contribution)", "How the reliability MLP learns meaningful occlusion-aware weights", 7)
     _add_card(s7, 0.55, 1.45, 5.95, 5.35, "Evolution Across Phase 5 Attempts", [
@@ -775,7 +729,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
         ("Frozen Backbone:", "MGN stays frozen (eval mode) to isolate gating gains & keep VRAM < 4 GB."),
     ], accent_color=BLUE)
 
-    # ---------------- SLIDE 8: DOMAIN GENERALIZATION & OCCLUSION ----------------
     s8 = prs.slides.add_slide(blank)
     _add_slide_header(s8, "Domain Generalization (GRL) & Occlusion Pipeline", "Removing camera bias while benchmarking controlled occlusion severity", 8)
     _add_card(s8, 0.55, 1.45, 5.65, 5.35, "Adversarial Domain Generalization (Phase 6)", [
@@ -787,7 +740,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
     if os.path.exists("visualizations/occlusion_severity_levels.png"):
         s8.shapes.add_picture("visualizations/occlusion_severity_levels.png", PptxIn(6.45), PptxIn(1.45), width=PptxIn(6.3))
 
-    # ---------------- SLIDE 9: VERIFIED RESULTS ----------------
     s9 = prs.slides.add_slide(blank)
     _add_slide_header(s9, "Verified Results: Market-1501 & Live Weight Shift", "Checkpoint metrics and measured reliability adaptation across occlusion levels", 9)
 
@@ -823,7 +775,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
         ("Zero Test-Time Labels:", "Shift emerges purely from branch embeddings."),
     ], accent_color=BLUE)
 
-    # ---------------- SLIDE 10: QUALITATIVE & WEB DEMO ----------------
     s10 = prs.slides.add_slide(blank)
     _add_slide_header(s10, "Qualitative Retrieval & Interactive Web System", "Cross-domain search on DukeMTMC-reID and FastAPI/PyTorch live demo", 10)
     if os.path.exists("visualizations/real_retrieval_qualitative.png"):
@@ -836,7 +787,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
         ("Verified End-to-End:", "4/4 automated tests passed (PID #5 Rank-1 @ 91.4% sim)."),
     ], accent_color=EMERALD)
 
-    # ---------------- SLIDE 11: LIMITATIONS & REVIEWER EDGE ----------------
     s11 = prs.slides.add_slide(blank)
     _add_slide_header(s11, "Limitations & Engineering Trade-offs", "Honest scope assessment and rationale behind key design decisions", 11)
     _add_card(s11, 0.55, 1.45, 5.95, 5.35, "Current Limitations", [
@@ -852,7 +802,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
         ("Fast Cosine Retrieval:", "Compact L2-normalized 512-d vectors scale trivially via FAISS."),
     ], accent_color=BLUE)
 
-    # ---------------- SLIDE 12: FUTURE WORK & CONCLUSION ----------------
     s12 = prs.slides.add_slide(blank)
     _add_slide_header(s12, "Future Scope & Conclusion", "Next steps for higher accuracy and open-world generalization", 12)
     _add_card(s12, 0.55, 1.45, 5.95, 5.35, "Concrete Accuracy & Research Upgrades", [
@@ -870,7 +819,6 @@ def build_pptx_presentation(sweep_data, out_path="report/BTP_Project_Review_Pres
 
     prs.save(out_path)
     print(f"Generated PPTX Presentation -> {out_path}")
-
 
 if __name__ == "__main__":
     sweep = load_verified_sweep()

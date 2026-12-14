@@ -1,35 +1,21 @@
-"""
-Phase 6 Domain Generalization Evaluation (Market-1501 -> DukeMTMC-reID).
-
-Evaluates the domain generalizability of models trained on Market-1501 when
-deployed on an unseen target domain (DukeMTMC-reID).
-
-Compares:
-  - Phase 1 Baseline (ResNet50)
-  - Phase 5 Adaptive Reliability (MGN + Adaptive Reliability)
-  - Phase 6 Domain Generalizable Model (MGN + Adaptive Reliability + GRL Domain Discriminator)
-"""
-
 import argparse
 import os
 import sys
 import json
 import numpy as np
 import torch
-import torchvision.transforms as T
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils import set_seed, load_config, PROJECT_ROOT
+from utils import load_config
 from data.dukemtmc import DukeMTMC
 from data.reid_dataset import ReIDImageDataset
 from data.transforms import build_transforms
 from models import build_model
 from evaluation.metrics import eval_market1501
 from evaluation.evaluator import distmat_from_features
-
 
 @torch.no_grad()
 def extract_features(model, loader, device, use_amp=False, desc="extract"):
@@ -41,18 +27,16 @@ def extract_features(model, loader, device, use_amp=False, desc="extract"):
         with torch.autocast(device_type="cuda", enabled=use_amp and device.type == "cuda"):
             out = model(imgs)
 
-        # Handle different model output formats
         if isinstance(out, dict):
             feat = out.get("fused", out.get("feat", None))
             if feat is None and "embs" in out:
-                # Average pooling if no fused
+
                 feat = torch.stack(list(out["embs"].values()), dim=0).mean(dim=0)
         elif isinstance(out, tuple):
             feat = out[0]
         else:
             feat = out
 
-        # L2 normalize for retrieval
         feat = torch.nn.functional.normalize(feat.float(), p=2, dim=1)
         features.append(feat.cpu())
         pids.append(batch["person_id"].numpy())
@@ -60,11 +44,10 @@ def extract_features(model, loader, device, use_amp=False, desc="extract"):
 
     return torch.cat(features, dim=0).numpy(), np.concatenate(pids), np.concatenate(camids)
 
-
 def evaluate_model_on_dukemtmc(checkpoint_path, model_type, config_path, duke_root="DukeMTMC-reID", device="cuda"):
     cfg = load_config(config_path)
     cfg["model"]["name"] = model_type
-    
+
     dm = DukeMTMC(root=duke_root, verbose=False)
     test_tfm = build_transforms(cfg, is_train=False)
 
@@ -84,8 +67,7 @@ def evaluate_model_on_dukemtmc(checkpoint_path, model_type, config_path, duke_ro
     model = build_model(cfg, num_classes=751).to(device)
     ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
     sd = ckpt["model"] if "model" in ckpt else ckpt
-    
-    # Strip any potential prefix if needed
+
     model.load_state_dict(sd, strict=False)
     model.eval()
 
@@ -99,7 +81,7 @@ def evaluate_model_on_dukemtmc(checkpoint_path, model_type, config_path, duke_ro
 
     print("Computing metrics...")
     cmc, m_ap = eval_market1501(distmat, q_pids, g_pids, q_camids, g_camids, max_rank=10)
-    
+
     return {
         "checkpoint": os.path.basename(checkpoint_path),
         "rank1": float(cmc[0]),
@@ -107,7 +89,6 @@ def evaluate_model_on_dukemtmc(checkpoint_path, model_type, config_path, duke_ro
         "rank10": float(cmc[9]),
         "mAP": float(m_ap),
     }
-
 
 def main():
     parser = argparse.ArgumentParser()
@@ -149,14 +130,11 @@ def main():
         print(f"{r['model_name']:<40} | {r['rank1']*100:6.2f}% | {r['rank5']*100:6.2f}% | {r['mAP']*100:6.2f}%")
     print("=" * 70)
 
-    # Save to experiments
     os.makedirs("experiments/domain_generalization", exist_ok=True)
     out_path = "experiments/domain_generalization/cross_domain_results.json"
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
     print(f"\nSaved cross-domain results to {out_path}")
 
-
 if __name__ == "__main__":
     main()
-

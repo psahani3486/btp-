@@ -1,20 +1,9 @@
-"""
-End-to-end Domain-Generalizable Trainer (Unfrozen ResNet50-IBN-a + Progressive GRL).
-
-Supports training DomainGeneralizableModel with:
-  * Unfrozen (or frozen) Multi-Granular ResNet50-IBN-a backbone with differential LR
-  * Adaptive Reliability MLP supervised by train-time OcclusionSupervisor
-  * Progressive DANN GRL alpha schedule: 0 -> max_alpha across epochs
-  * Composite loss: ID (fused + branch aux) + Batch-Hard Triplet + Sup + Domain GRL
-"""
-
 import torch
 import torch.nn as nn
 from tqdm import tqdm
 
 from models.domain import compute_grl_alpha
 from utils.meters import AverageMeter, accuracy
-
 
 class DomainDGTrainer:
     def __init__(self, model, id_loss, triplet_loss, optimizer, scheduler,
@@ -73,7 +62,6 @@ class DomainDGTrainer:
 
                 l_id = self.id_loss(fused_logits, pids)
 
-                # Auxiliary per-branch ID loss keeps branches calibrated when unfrozen
                 if branch_logits is not None and self.branch_aux_weight > 0:
                     l_aux = sum(
                         self.id_loss(branch_logits[b], pids) for b in self.branch_names
@@ -91,7 +79,6 @@ class DomainDGTrainer:
                 else:
                     l_sup = torch.zeros((), device=imgs.device)
 
-                # Clamp camera labels within [0, num_domains - 1]
                 cam_targets = camids.clamp(min=0, max=self.model.num_domains - 1)
                 l_dom = self.domain_loss(domain_logits, cam_targets)
 

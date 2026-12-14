@@ -1,9 +1,3 @@
-# =============================================================================
-# Phase 4 — Multi-Granular Network (global + local + fine)
-# Same training recipe as Phase 2 (PK sampler + ID + triplet, 60 epochs), but the
-# model now has three granularity branches, each with its own ID + triplet loss.
-# =============================================================================
-
 seed: 42
 exp_name: phase4_mgn
 
@@ -21,7 +15,7 @@ input:
   pixel_std:  [0.229, 0.224, 0.225]
 
 dataloader:
-  batch_size:  32          # P*K = 8*4
+  batch_size:  32
   num_workers: 4
   pin_memory:  true
 
@@ -35,12 +29,12 @@ augmentation:
   random_erasing: 0.0
 
 model:
-  name: mgn                 # <-- multi-granular model
+  name: mgn
   pretrained:  true
   last_stride: 1
-  embed_dim:   512          # per-branch embedding dimension (same for all 3)
-  num_stripes: 4            # LOCAL: 4 horizontal stripes
-  fine_grid:   [4, 2]       # FINE: 4x2 = 8 patch grid
+  embed_dim:   512
+  num_stripes: 4
+  fine_grid:   [4, 2]
 
 loss:
   label_smoothing: 0.0

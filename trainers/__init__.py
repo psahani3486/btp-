@@ -1,5 +1,3 @@
-"""Training loops, optimizer, and scheduler."""
-
 from .trainer import Phase1Trainer
 from .mgn_trainer import MGNTrainer
 from .reliability_trainer import ReliabilityTrainer

@@ -1,28 +1,3 @@
-"""
-Phase 5 training: adaptive reliability estimator (the MAIN contribution).
-
-Loads the FROZEN Phase-4 multi-granular backbone+branches
-(checkpoints/phase4_mgn.pth) and trains ONLY a small reliability MLP + a
-fused-feature identity classifier. The MLP reads the three branch embeddings and
-predicts per-image softmax weights R=[Rg,Rl,Rf]; the retrieval feature is
-F = Rg*g + Rl*l + Rf*f.
-
-Because training runs on a MIX of clean and synthetically-occluded images
-(occlusion_aug in the config), the only way to lower the Re-ID loss on the
-occluded ones is to route weight away from the corrupted granularity -> the MLP
-learns reliability. Only the MLP trains (backbone frozen) -> tiny VRAM, fast.
-
-Same robust infrastructure as scripts/train_mgn.py (AMP, warmup+step LR,
-sleep-prevention, --resume, per-epoch recovery checkpoint). Periodic eval scores
-FIXED (equal 1/1/1) vs ADAPTIVE (learned weights) on the CLEAN split; the full
-occlusion sweep (the headline experiment) lives in scripts/eval_reliability.py.
-
-Usage:
-    python scripts/train_reliability.py --config configs/phase5_reliability.yaml
-    # smoke: python scripts/train_reliability.py --config configs/phase5_reliability.yaml \
-    #        --epochs 1 --max-iters 15 --exp-name phase5_smoke
-"""
-
 import argparse
 import os
 import sys
@@ -39,7 +14,6 @@ from losses import build_id_loss, build_triplet_loss
 from trainers import ReliabilityTrainer, build_scheduler
 from evaluation import extract_reliability_features, score_fixed_vs_adaptive
 
-
 def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument("--config", default="configs/phase5_reliability.yaml")
@@ -52,13 +26,8 @@ def parse_args():
                         "(so a resumed run completes the original train_log.txt)")
     return p.parse_args()
 
-
 def build_trainable_optimizer(cfg, model):
-    """Adam over ONLY the trainable params (MLP + fused classifier).
 
-    build_optimizer would sweep model.parameters(), dragging the frozen backbone
-    into the optimizer state for no reason; here we optimize just what trains.
-    """
     o = cfg.get("optim", {})
     lr = o.get("base_lr", 3.5e-4)
     wd = o.get("weight_decay", 5e-4)
@@ -70,7 +39,6 @@ def build_trainable_optimizer(cfg, model):
         return torch.optim.SGD(params, lr=lr, weight_decay=wd,
                                momentum=o.get("momentum", 0.9))
     raise ValueError(f"[optim] Unknown optimizer '{name}' (use 'adam' or 'sgd').")
-
 
 def main():
     args = parse_args()
@@ -94,11 +62,10 @@ def main():
     logger.log(f"num_train_pids = {num_classes} | occlusion_aug enabled={occ.get('enabled', False)} "
                f"p={occ.get('p')} area=[{occ.get('min_area')},{occ.get('max_area')}] fill={occ.get('fill')}")
 
-    # Build the reliability model and load the FROZEN Phase-4 weights into its MGN.
     model = build_model(cfg, num_classes).to(device)
     p4_path = os.path.join(PROJECT_ROOT, cfg["phase4_checkpoint"])
     p4 = torch.load(p4_path, map_location=device, weights_only=False)
-    model.mgn.load_state_dict(p4["model"], strict=True)   # raises if any key mismatches
+    model.mgn.load_state_dict(p4["model"], strict=True)
     logger.log(f"loaded frozen Phase-4 backbone from {cfg['phase4_checkpoint']} "
                f"(epoch {p4.get('epoch')})")
 
@@ -143,7 +110,7 @@ def main():
                    f"-> continue at {start_epoch} (lr {optimizer.param_groups[0]['lr']:.2e})")
 
     def run_eval(epoch):
-        """FIXED vs ADAPTIVE on the CLEAN split; also report mean learned weights."""
+
         qf, qw, q_pids, q_camids = extract_reliability_features(
             model, loaders["query"], device, use_amp=cfg["train"]["use_amp"], desc="query")
         gf, gw, g_pids, g_camids = extract_reliability_features(
@@ -151,7 +118,7 @@ def main():
         res = score_fixed_vs_adaptive(model.branch_names,
                                       qf, qw, q_pids, q_camids,
                                       gf, gw, g_pids, g_camids)
-        wmean = qw.mean(dim=0)   # mean learned weights over the query set
+        wmean = qw.mean(dim=0)
         wstr = "/".join(f"{model.branch_names[i]} {wmean[i]:.3f}" for i in range(len(model.branch_names)))
         for rule in ("fixed", "adaptive"):
             r = res[rule]
@@ -186,7 +153,6 @@ def main():
 
     logger.log("Done. Run scripts/eval_reliability.py for the occlusion sweep (fixed vs adaptive).")
     logger.set_final({"best_adaptive_clean_rank1": best_rank1}, ckpt_path)
-
 
 if __name__ == "__main__":
     main()

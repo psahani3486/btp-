@@ -1,12 +1,3 @@
-# =============================================================================
-# Phase 7 - Combined High-ROI Upgrade (4 GB VRAM Compatible):
-#   1. ResNet50-IBN-a backbone (Instance + Batch Norm removes camera/style bias)
-#   2. Unfrozen end-to-end training with differential LR (0.1x backbone LR)
-#      + Progressive DANN GRL schedule (alpha: 0 -> 1)
-#   3. Occlusion-aware supervision + Random Erasing (0.5)
-#   4. Evaluation with Flip-TTA + k-Reciprocal Re-Ranking
-# =============================================================================
-
 seed: 42
 exp_name: phase7_ibn_unfrozen_dg
 
@@ -24,7 +15,7 @@ input:
   pixel_std: [0.229, 0.224, 0.225]
 
 dataloader:
-  batch_size: 32             # P*K = 8*4 (fits 4 GB VRAM RTX 3050 with AMP)
+  batch_size: 32
   num_workers: 2
   pin_memory: true
 
@@ -35,7 +26,7 @@ sampler:
 augmentation:
   random_horizontal_flip: 0.5
   pad: 10
-  random_erasing: 0.5        # enabled for occlusion robustness
+  random_erasing: 0.5
 
 occlusion_aug:
   enabled: false
@@ -56,7 +47,7 @@ model:
   num_stripes: 4
   fine_grid: [4, 2]
   rel_hidden: 128
-  freeze_backbone: false     # UNLOCKED: allows GRL & occlusion gradients into IBN backbone
+  freeze_backbone: false
 
 domain_model:
   num_domains: 6
@@ -76,7 +67,7 @@ loss:
 optim:
   name: adam
   base_lr: 0.00035
-  backbone_lr_scale: 0.5     # 1.75e-4 for ResNet50-IBN-a, 3.5e-4 for MLP & Discriminator
+  backbone_lr_scale: 0.5
   weight_decay: 0.0005
   warmup_epochs: 5
   warmup_factor: 0.01

@@ -1,14 +1,8 @@
-"""
-Automated End-to-End System Test Suite.
-"""
-
-import sys
 import json
 import urllib.request
 import urllib.parse
 
 BASE_URL = "http://127.0.0.1:8000"
-
 
 def test_endpoint(name, url, method="GET", data=None):
     try:
@@ -20,7 +14,6 @@ def test_endpoint(name, url, method="GET", data=None):
     except Exception as e:
         return False, str(e), None
 
-
 def run_tests():
     print("=" * 70)
     print("STARTING COMPLETE END-TO-END SYSTEM VERIFICATION")
@@ -29,7 +22,6 @@ def run_tests():
     tests_passed = 0
     total_tests = 0
 
-    # 1. Frontend / Root Check
     total_tests += 1
     ok, status, content = test_endpoint("Root Webpage", f"{BASE_URL}/")
     if ok and (b"OmniSight" in content or b"Re-ID" in content):
@@ -38,7 +30,6 @@ def run_tests():
     else:
         print(f"[FAIL] 1. Frontend Delivery: status={status}")
 
-    # 2. Sample Queries API
     total_tests += 1
     ok, status, content = test_endpoint("Sample Queries API", f"{BASE_URL}/api/samples")
     samples = json.loads(content.decode()) if ok else []
@@ -48,7 +39,6 @@ def run_tests():
     else:
         print(f"[FAIL] 2. Sample Queries API: status={status}")
 
-    # 3. Clean Query Inference (0% Occlusion)
     total_tests += 1
     q0 = samples[0]
     payload = urllib.parse.urlencode({
@@ -69,7 +59,6 @@ def run_tests():
     else:
         print(f"[FAIL] 3. Clean Retrieval failed.")
 
-    # 4. Severe Occlusion Adaptation (50% Occlusion)
     total_tests += 1
     payload_occ = urllib.parse.urlencode({
         "sample_filename": q0["filename"],
@@ -95,7 +84,5 @@ def run_tests():
     print(f"ALL TESTS PASSED: {tests_passed}/{total_tests} (100% OK)")
     print("=" * 70)
 
-
 if __name__ == "__main__":
     run_tests()
-

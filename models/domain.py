@@ -1,31 +1,12 @@
-"""
-Domain Generalizable Person Re-ID Model (Phase 6).
-
-Combines the Multi-Granular Adaptive Reliability model (Phase 5) with an
-adversarial Domain Discriminator connected via a Gradient Reversal Layer (GRL).
-
-Architecture:
-    Input Image
-        -> Multi-Granular Backbone (Frozen / Fine-tuned)
-        -> [Global, Local, Fine] Embeddings
-        -> Adaptive Reliability Estimator -> Softmax weights R
-        -> Reliability-Fused Feature F (512-d)
-             ├── Identity Classifier -> Re-ID logits (Minimizes CE + Triplet)
-             └── GRL(alpha) -> Domain Discriminator -> Domain/Camera logits
-                                (Adversarial learning forces domain-invariance)
-"""
-
 import math
 import torch
 import torch.nn as nn
 from .reliability import ReliabilityMGN, build_reliability
 
-
 def compute_grl_alpha(progress: float, max_alpha: float = 1.0) -> float:
-    """DANN progressive schedule (Ganin & Lempitsky, ICML 2015): 0 -> max_alpha."""
+
     p = min(max(float(progress), 0.0), 1.0)
     return float(max_alpha * (2.0 / (1.0 + math.exp(-10.0 * p)) - 1.0))
-
 
 class GradientReversalFunction(torch.autograd.Function):
     @staticmethod
@@ -37,20 +18,16 @@ class GradientReversalFunction(torch.autograd.Function):
     def backward(ctx, grad_output):
         return grad_output.neg() * ctx.alpha, None
 
-
 class GradientReversalLayer(nn.Module):
     def __init__(self, alpha=1.0):
         super().__init__()
         self.alpha = alpha
 
-    def forward(self, x, targets=None):
+    def forward(self, x):
         return GradientReversalFunction.apply(x, self.alpha)
 
-
 class DomainDiscriminator(nn.Module):
-    """
-    MLP discriminator that predicts the camera / domain from the fused feature.
-    """
+
     def __init__(self, in_dim=512, hidden_dim=256, num_domains=6, dropout=0.5):
         super().__init__()
         self.net = nn.Sequential(
@@ -61,14 +38,11 @@ class DomainDiscriminator(nn.Module):
             nn.Linear(hidden_dim, num_domains),
         )
 
-    def forward(self, x, targets=None):
+    def forward(self, x):
         return self.net(x)
 
-
 class DomainGeneralizableModel(nn.Module):
-    """
-    Wraps a ReliabilityMGN with an adversarial Domain Discriminator.
-    """
+
     def __init__(self, reliability_mgn: ReliabilityMGN, num_domains=6,
                  hidden_dim=256, alpha=1.0, dropout=0.5):
         super().__init__()
@@ -88,18 +62,7 @@ class DomainGeneralizableModel(nn.Module):
         self.grl.alpha = alpha
 
     def forward(self, x, targets=None):
-        """
-        Train mode:
-            returns dict with:
-                'fused_logits': ID classification logits
-                'fused_feature': fused embedding F
-                'domain_logits': domain classification logits after GRL
-                'weights': reliability weights R [B, 3]
-                'branch_logits': per-branch logits dict (or None if backbone frozen)
-                'embs': branch embeddings dict
-        Eval mode:
-            returns dict{'fused': fused_feature, 'weights': R, 'embs': embs}
-        """
+
         if not self.training:
             return self.reliability_mgn(x)
 
@@ -118,7 +81,6 @@ class DomainGeneralizableModel(nn.Module):
             "embs": embs,
         }
 
-
 def build_domain_model(cfg, num_classes):
     rel_mgn = build_reliability(cfg, num_classes)
     m_cfg = cfg.get("domain_model", {})
@@ -133,4 +95,3 @@ def build_domain_model(cfg, num_classes):
         alpha=alpha,
         dropout=dropout,
     )
-

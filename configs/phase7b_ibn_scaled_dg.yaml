@@ -1,12 +1,3 @@
-# =============================================================================
-# Phase 7B - Fixed Scaled-Logits + ColorJitter + ResNet50-IBN-a + Unfrozen DG
-#
-# Fixes the two bottlenecks identified in Phase 7:
-#   1. fused_logit_scale: 24.0 prevents unit-norm fused classifier collapse
-#   2. color_jitter + random_grayscale bridge Market->Duke lighting/color shift
-#   3. 60 epochs with 0.8x backbone differential LR for full Market->Duke transfer
-# =============================================================================
-
 seed: 42
 exp_name: phase7b_ibn_scaled_dg
 

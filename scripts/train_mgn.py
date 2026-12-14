@@ -1,16 +1,3 @@
-"""
-Phase 4 training: multi-granular network (global + local + fine).
-
-Same robust infrastructure as scripts/train_phase1.py (AMP, warmup+step LR,
-sleep-prevention, --resume, per-epoch recovery checkpoints), but uses the
-MGN model + MGNTrainer and evaluates all three fusion configs (A/B/C).
-Checkpoint selection uses config C (global+local+fine) Rank-1.
-
-Usage:
-    python scripts/train_mgn.py --config configs/phase4_mgn.yaml
-    # smoke: python scripts/train_mgn.py --config configs/phase4_mgn.yaml --epochs 1 --max-iters 15 --exp-name phase4_smoke
-"""
-
 import argparse
 import os
 import sys
@@ -27,7 +14,6 @@ from losses import build_id_loss, build_triplet_loss
 from trainers import MGNTrainer, build_optimizer, build_scheduler
 from evaluation import evaluate_mgn, FUSION_CONFIGS
 
-
 def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument("--config", default="configs/phase4_mgn.yaml")
@@ -36,7 +22,6 @@ def parse_args():
     p.add_argument("--exp-name", type=str, default=None)
     p.add_argument("--resume", type=str, default=None)
     return p.parse_args()
-
 
 def main():
     args = parse_args()
@@ -95,8 +80,6 @@ def main():
         logger.log(f"RESUMED from {args.resume} at epoch {ck.get('epoch')} "
                    f"-> continue at {start_epoch} (lr {optimizer.param_groups[0]['lr']:.2e})")
 
-    # Periodic evals score only config C (fast checkpoint selection); the final
-    # eval scores the full A/B/C ablation.
     C_ONLY = {"C_global_local_fine": FUSION_CONFIGS["C_global_local_fine"]}
 
     def run_eval(epoch, configs):
@@ -131,7 +114,6 @@ def main():
     res = run_eval(max_epochs, FUSION_CONFIGS)
     logger.set_final({"config_" + k: v["rank1"] for k, v in res.items()}, ckpt_path)
     logger.log("Done.")
-
 
 if __name__ == "__main__":
     main()

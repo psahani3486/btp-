@@ -1,14 +1,3 @@
-# =============================================================================
-# Phase 8 (Option 2) - MixStyle + GeM Pooling + 384x128 + CosFace Margin
-#
-# Built atop Phase 7B (ResNet50-IBN-a + Unfrozen Differential LR +
-# Progressive GRL + Occlusion Supervision + ColorJitter):
-#   1. MixStyle (layers 1 & 2, p=0.5, alpha=0.1) synthesizes unseen styles
-#   2. AdaptiveGeM2d (p=3.0, learnable) sharpens Global / Local / Fine pooling
-#   3. 384x128 high-aspect resolution (24x8 feature map in layer4)
-#   4. CosFace angular margin (s=24.0, m=0.20) tightens identity clusters
-# =============================================================================
-
 seed: 42
 exp_name: phase8_option2_mixstyle_gem
 

@@ -1,13 +1,6 @@
-"""
-Generate the official NSUT B.Tech Project-I End-Sem Evaluation Report (.docx & .pdf)
-matching the exact section checklist, front-page requirements, supervisor signature
-certificate, running headers/footers, verified metrics/figures, and 15-20 page length.
-"""
-
 import json
 import os
 import subprocess
-import time
 import pypdf
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
@@ -16,11 +9,9 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 
-
 DOCX_OUT = os.path.abspath("report/BTP_Final_Evaluation_Report.docx")
 PDF_OUT = os.path.abspath("report/BTP_Final_Evaluation_Report.pdf")
 LOGO_PATH = os.path.abspath("report/assets/nsut_logo.png")
-
 
 def load_verified_sweep():
     p = "experiments/verified_weights_sweep.json"
@@ -29,15 +20,9 @@ def load_verified_sweep():
             return json.load(f)
     return {"records": []}
 
-
-# ---------------------------------------------------------------------------
-# XML / Formatting Helpers
-# ---------------------------------------------------------------------------
-
 def _shade_cell(cell, fill_hex):
     shading = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{fill_hex}"/>')
     cell._tc.get_or_add_tcPr().append(shading)
-
 
 def _set_cell_margins(cell, top=80, bottom=80, left=120, right=120):
     tcPr = cell._tc.get_or_add_tcPr()
@@ -48,7 +33,6 @@ def _set_cell_margins(cell, top=80, bottom=80, left=120, right=120):
         node.set(qn("w:type"), "dxa")
         tcMar.append(node)
     tcPr.append(tcMar)
-
 
 def _set_bottom_border(paragraph, color="CBD5E1", sz="6"):
     pPr = paragraph._p.get_or_add_pPr()
@@ -61,7 +45,6 @@ def _set_bottom_border(paragraph, color="CBD5E1", sz="6"):
     pBdr.append(bottom)
     pPr.append(pBdr)
 
-
 def _add_page_number_field(run):
     fldChar1 = parse_xml(r'<w:fldChar %s w:fldCharType="begin"/>' % nsdecls("w"))
     instrText = parse_xml(r'<w:instrText %s xml:space="preserve"> PAGE </w:instrText>' % nsdecls("w"))
@@ -71,7 +54,6 @@ def _add_page_number_field(run):
     run._r.append(instrText)
     run._r.append(fldChar2)
     run._r.append(fldChar3)
-
 
 def _style_table(table, col_widths=None, center_cols=None):
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -105,7 +87,6 @@ def _style_table(table, col_widths=None, center_cols=None):
                         r.font.size = Pt(9.8)
                         r.font.color.rgb = RGBColor(25, 35, 50)
 
-
 def _h1(doc, text, page_break=False):
     if page_break:
         doc.add_page_break()
@@ -121,7 +102,6 @@ def _h1(doc, text, page_break=False):
     r.font.color.rgb = RGBColor(15, 23, 42)
     return p
 
-
 def _h2(doc, text):
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(11)
@@ -133,7 +113,6 @@ def _h2(doc, text):
     r.font.size = Pt(12.5)
     r.font.color.rgb = RGBColor(30, 58, 138)
     return p
-
 
 def _p(doc, text, bold_prefix=None, space_after=6, justify=True):
     p = doc.add_paragraph()
@@ -153,7 +132,6 @@ def _p(doc, text, bold_prefix=None, space_after=6, justify=True):
     r.font.color.rgb = RGBColor(25, 35, 50)
     return p
 
-
 def _bullet(doc, bold_lead, text):
     p = doc.add_paragraph(style="List Bullet")
     p.paragraph_format.line_spacing = 1.32
@@ -171,7 +149,6 @@ def _bullet(doc, bold_lead, text):
     r1.font.color.rgb = RGBColor(25, 35, 50)
     return p
 
-
 def _equation_box(doc, eq_text):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -185,7 +162,6 @@ def _equation_box(doc, eq_text):
     r.font.color.rgb = RGBColor(30, 58, 138)
     return p
 
-
 def _caption(doc, text):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -198,11 +174,6 @@ def _caption(doc, text):
     r.font.color.rgb = RGBColor(71, 85, 105)
     return p
 
-
-# ---------------------------------------------------------------------------
-# Document Builder
-# ---------------------------------------------------------------------------
-
 def build_document(sweep_data, toc_pages=None):
     doc = Document()
 
@@ -213,7 +184,6 @@ def build_document(sweep_data, toc_pages=None):
     sec.right_margin = Inches(0.95)
     sec.different_first_page_header_footer = True
 
-    # Running Header (Pages 2+)
     hdr = sec.header
     hp = hdr.paragraphs[0]
     hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
@@ -223,7 +193,6 @@ def build_document(sweep_data, toc_pages=None):
     hr.font.size = Pt(9.5)
     hr.font.color.rgb = RGBColor(100, 116, 139)
 
-    # Running Footer (Pages 2+)
     ftr = sec.footer
     fp = ftr.paragraphs[0]
     fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -237,9 +206,6 @@ def build_document(sweep_data, toc_pages=None):
     fr_num.font.color.rgb = RGBColor(100, 116, 139)
     _add_page_number_field(fr_num)
 
-    # =========================================================================
-    # FRONT PAGE (Title, NSUT Logo, Students, Supervisor)
-    # =========================================================================
     p_univ = doc.add_paragraph()
     p_univ.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_univ.paragraph_format.space_before = Pt(8)
@@ -305,9 +271,6 @@ def build_document(sweep_data, toc_pages=None):
     rsup_dt = p_sup.add_run("December 2026")
     rsup_dt.bold = True; rsup_dt.font.name = "Times New Roman"; rsup_dt.font.size = Pt(12); rsup_dt.font.color.rgb = RGBColor(15, 23, 42)
 
-    # =========================================================================
-    # CERTIFICATE OF APPROVAL (For Supervisor Signature)
-    # =========================================================================
     doc.add_page_break()
     _h1(doc, "CERTIFICATE OF APPROVAL")
     _p(
@@ -346,9 +309,6 @@ def build_document(sweep_data, toc_pages=None):
     )
     rs3.font.name = "Times New Roman"; rs3.font.size = Pt(11.5)
 
-    # =========================================================================
-    # TABLE OF CONTENTS
-    # =========================================================================
     doc.add_page_break()
     _h1(doc, "TABLE OF CONTENTS")
     toc_entries = [
@@ -379,9 +339,6 @@ def build_document(sweep_data, toc_pages=None):
         t_toc.rows[i].cells[1].text = str(pg_num)
     _style_table(t_toc, col_widths=[5.4, 1.1], center_cols=[1])
 
-    # =========================================================================
-    # ABSTRACT
-    # =========================================================================
     _h1(doc, "Abstract", page_break=True)
     _p(
         doc,
@@ -414,9 +371,6 @@ def build_document(sweep_data, toc_pages=None):
         "PyTorch) validates real-time cross-camera retrieval on CUDA across 600 gallery candidates."
     )
 
-    # =========================================================================
-    # 1. INTRODUCTION (+ 1.1 Motivation, 1.2 Objective)
-    # =========================================================================
     _h1(doc, "1. Introduction", page_break=True)
     _p(
         doc,
@@ -470,9 +424,6 @@ def build_document(sweep_data, toc_pages=None):
     _bullet(doc, "Resource-Efficient & Interactive Deployment: ",
             "Keep training memory under 4 GB VRAM (RTX 3050 Laptop) via mixed precision and frozen-backbone modularity, and validate the system through an interactive FastAPI + PyTorch web demo.")
 
-    # =========================================================================
-    # 2. LITERATURE SURVEY (+ 2.1 Problem Statement)
-    # =========================================================================
     _h1(doc, "2. Literature Survey", page_break=True)
     _p(
         doc,
@@ -538,9 +489,6 @@ def build_document(sweep_data, toc_pages=None):
     )
     rps.bold = True; rps.italic = True; rps.font.name = "Times New Roman"; rps.font.size = Pt(11.5); rps.font.color.rgb = RGBColor(30, 58, 138)
 
-    # =========================================================================
-    # 3. OBJECTIVE AND METHODOLOGY
-    # =========================================================================
     _h1(doc, "3. Objective and Methodology", page_break=True)
 
     _h2(doc, "3.1 Architectural Objectives")
@@ -660,9 +608,6 @@ def build_document(sweep_data, toc_pages=None):
         "the Gradient Reversal Layer (which multiplies gradients by -alpha during backpropagation)."
     )
 
-    # =========================================================================
-    # 4. SIMULATION PLATFORM AND REQUIREMENTS (+ 4.1 Results and Discussion)
-    # =========================================================================
     _h1(doc, "4. Simulation Platform and Requirements", page_break=True)
     _p(
         doc,
@@ -773,9 +718,6 @@ def build_document(sweep_data, toc_pages=None):
         "sweeps remain to be logged in full on GPU."
     )
 
-    # =========================================================================
-    # 5. CONCLUSION
-    # =========================================================================
     _h1(doc, "5. Conclusion", page_break=True)
     _p(
         doc,
@@ -802,9 +744,6 @@ def build_document(sweep_data, toc_pages=None):
         "gating, and Vision Transformer (TransReID / CLIP-ReID) backbones for video-based surveillance."
     )
 
-    # =========================================================================
-    # 6. REFERENCES
-    # =========================================================================
     _h1(doc, "6. References")
     refs = [
         "[1] K. He, X. Zhang, S. Ren, and J. Sun, \"Deep Residual Learning for Image Recognition,\" in Proc. IEEE Conf. on Computer Vision and Pattern Recognition (CVPR), pp. 770–778, 2016.",
@@ -838,7 +777,6 @@ def build_document(sweep_data, toc_pages=None):
     os.makedirs(os.path.dirname(DOCX_OUT), exist_ok=True)
     doc.save(DOCX_OUT)
 
-
 def export_pdf_with_word(docx_path, pdf_path):
     ps_script = f"""
 $word = New-Object -ComObject Word.Application
@@ -851,7 +789,6 @@ $doc.Close($false)
 $word.Quit()
 """
     subprocess.run(["powershell", "-NoProfile", "-Command", ps_script], check=True)
-
 
 def detect_toc_pages(pdf_path):
     reader = pypdf.PdfReader(pdf_path)
@@ -889,7 +826,6 @@ def detect_toc_pages(pdf_path):
             if t not in found and t in norm:
                 found[t] = p_idx
     return len(reader.pages), found
-
 
 if __name__ == "__main__":
     sweep = load_verified_sweep()

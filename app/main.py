@@ -1,7 +1,3 @@
-"""
-FastAPI Backend for Person Re-ID Demo.
-"""
-
 import os
 import io
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
@@ -10,11 +6,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 
-from app.engine import ReIDEngine
+from app.engine import ReIDEngine, parse_duke_filename
 
 app = FastAPI(title="Multi-Granular Domain-Generalizable Person Re-ID")
 
-# CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -23,14 +18,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize engine
 engine = ReIDEngine(duke_root="DukeMTMC-reID")
 
-# Mount static directory for frontend
 static_dir = os.path.join(os.path.dirname(__file__), "static")
 os.makedirs(static_dir, exist_ok=True)
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
-
 
 @app.get("/")
 def read_root():
@@ -46,12 +38,10 @@ def read_root():
         )
     return {"message": "Re-ID API is running. static/index.html not found."}
 
-
 @app.get("/api/samples")
 def get_samples():
-    """Return 16 diverse sample queries from the dataset."""
-    return engine.get_sample_queries(count=16)
 
+    return engine.get_sample_queries(count=16)
 
 @app.post("/api/search")
 async def search_pedestrian(
@@ -63,16 +53,24 @@ async def search_pedestrian(
     top_k: int = Form(10),
 ):
     try:
+        gt_camid = None
+        q_filename = None
         if file is not None and file.filename:
             contents = await file.read()
             pil_img = Image.open(io.BytesIO(contents)).convert("RGB")
-            gt_pid = sample_pid
+            q_filename = file.filename
+            parsed_pid, parsed_cam = parse_duke_filename(file.filename)
+            gt_pid = sample_pid if sample_pid is not None else parsed_pid
+            gt_camid = parsed_cam
         elif sample_filename:
             q_path = os.path.join(engine.duke_root, "query", sample_filename)
             if not os.path.exists(q_path):
                 raise HTTPException(status_code=404, detail="Sample query file not found")
             pil_img = Image.open(q_path).convert("RGB")
-            gt_pid = sample_pid
+            q_filename = sample_filename
+            parsed_pid, parsed_cam = parse_duke_filename(sample_filename)
+            gt_pid = sample_pid if sample_pid is not None else parsed_pid
+            gt_camid = parsed_cam
         else:
             raise HTTPException(status_code=400, detail="Must provide either an uploaded file or sample_filename")
 
@@ -82,13 +80,14 @@ async def search_pedestrian(
             model_key=model_key,
             top_k=top_k,
             ground_truth_pid=gt_pid,
+            query_camid=gt_camid,
+            query_filename=q_filename,
         )
         return JSONResponse(content=res)
     except Exception as e:
         import traceback
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
-
 
 @app.get("/api/image/query/{filename}")
 def get_query_image(filename: str):
@@ -97,7 +96,6 @@ def get_query_image(filename: str):
         return FileResponse(p)
     raise HTTPException(status_code=404, detail="Query image not found")
 
-
 @app.get("/api/image/gallery/{filename}")
 def get_gallery_image(filename: str):
     p = os.path.join(engine.duke_root, "bounding_box_test", filename)
@@ -105,14 +103,12 @@ def get_gallery_image(filename: str):
         return FileResponse(p)
     raise HTTPException(status_code=404, detail="Gallery image not found")
 
-
 @app.get("/api/visualizations/{filename}")
 def get_visualization(filename: str):
     p = os.path.join("visualizations", filename)
     if os.path.exists(p):
         return FileResponse(p)
     raise HTTPException(status_code=404, detail="Visualization image not found")
-
 
 @app.get("/api/stats")
 def get_stats():
@@ -134,4 +130,3 @@ def get_stats():
             {"phase": "Multi-Scale Ensemble (Phase 7B + Phase 8)", "duke_r1_std": 51.75, "duke_map_std": 31.14, "duke_r1_rerank": 59.83, "duke_map_rerank": 49.99},
         ],
     }
-

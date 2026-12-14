@@ -1,5 +1,3 @@
-"""Model definitions with a name-based builder."""
-
 from .backbone import ResNet50Baseline, build_model as build_baseline
 from .mgn import MultiGranularNet, build_mgn
 from .reliability import ReliabilityMGN, build_reliability
@@ -17,9 +15,8 @@ __all__ = [
     "build_domain_model",
 ]
 
-
 def build_model(cfg, num_classes):
-    """Dispatch to the right model based on cfg['model']['name']."""
+
     name = cfg.get("model", {}).get("name", "resnet50_baseline")
     if name in ("resnet50_baseline", "baseline"):
         return build_baseline(cfg, num_classes)

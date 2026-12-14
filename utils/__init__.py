@@ -1,5 +1,3 @@
-"""Utility helpers: reproducible seeding, config loading, visualisation."""
-
 from .seed import set_seed
 from .config import load_config, PROJECT_ROOT
 from .visualize import (

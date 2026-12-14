@@ -1,19 +1,13 @@
-"""
-Generate a formatted Microsoft Word (.docx) report with embedded figures and tables.
-"""
-
 import os
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
 
-
 def create_report():
     os.makedirs("report", exist_ok=True)
     doc = Document()
 
-    # Set standard margins (1 inch)
     sections = doc.sections
     for section in sections:
         section.top_margin = Inches(1)
@@ -21,7 +15,6 @@ def create_report():
         section.left_margin = Inches(1)
         section.right_margin = Inches(1)
 
-    # Title Page / Header
     p_inst = doc.add_paragraph()
     p_inst.alignment = WD_ALIGN_PARAGRAPH.CENTER
     run_inst = p_inst.add_run("NETAJI SUBHAS UNIVERSITY OF TECHNOLOGY (NSUT)\nDepartment of Computer Science & Mathematics and Computing\nNew Delhi - 110078\n")
@@ -42,7 +35,6 @@ def create_report():
     run_sub.font.size = Pt(11)
     run_sub.font.italic = True
 
-    # Authors Table
     table_auth = doc.add_table(rows=4, cols=2)
     table_auth.alignment = WD_TABLE_ALIGNMENT.CENTER
     authors = [
@@ -65,8 +57,7 @@ def create_report():
 
     doc.add_page_break()
 
-    # 1. Abstract
-    h1 = doc.add_heading("1. Abstract", level=1)
+    doc.add_heading("1. Abstract", level=1)
     p = doc.add_paragraph(
         "Person Re-Identification (Re-ID) is a pivotal problem in intelligent surveillance, aiming to associate individual "
         "identities across spatially disjoint camera views. Despite rapid advances in deep metric learning, real-world deployments "
@@ -80,7 +71,6 @@ def create_report():
     )
     p.paragraph_format.line_spacing = 1.15
 
-    # 2. Motivation & Problem Statement
     doc.add_heading("2. Motivation and Problem Statement", level=1)
     doc.add_paragraph(
         "Standard Re-ID approaches typically extract a single global feature representation via Global Average Pooling (GAP). "
@@ -94,7 +84,6 @@ def create_report():
         "transfer to unseen target environments."
     )
 
-    # 3. Architecture
     doc.add_heading("3. Proposed Framework Architecture", level=1)
     doc.add_paragraph(
         "The system pipeline comprises three coordinated components:\n"
@@ -107,7 +96,6 @@ def create_report():
         "Backpropagation through GRL encourages the backbone and fusion layers to produce camera-invariant representations."
     )
 
-    # 4. Experimental Results
     doc.add_heading("4. Experimental Results and Analysis", level=1)
 
     doc.add_heading("4.1 Phase-by-Phase Progression on Market-1501", level=2)
@@ -128,7 +116,6 @@ def create_report():
             if r_idx == 0:
                 cells[c_idx].paragraphs[0].runs[0].bold = True
 
-    # Embed Progression Plot
     if os.path.exists("visualizations/all_phases_progression.png"):
         doc.add_paragraph("\nFigure 1: Performance progression across the development roadmap.")
         doc.add_picture("visualizations/all_phases_progression.png", width=Inches(5.5))
@@ -157,7 +144,6 @@ def create_report():
             if r_idx == 0:
                 cells[c_idx].paragraphs[0].runs[0].bold = True
 
-    # Embed Occlusion & Reliability plots
     if os.path.exists("visualizations/phase5_fixed_vs_adaptive_rank1.png"):
         doc.add_paragraph("\nFigure 2: Rank-1 accuracy under increasing occlusion severity (Fixed vs Adaptive).")
         doc.add_picture("visualizations/phase5_fixed_vs_adaptive_rank1.png", width=Inches(5.5))
@@ -192,7 +178,6 @@ def create_report():
         doc.add_paragraph("\nFigure 4: Cross-domain transfer performance on unseen DukeMTMC-reID.")
         doc.add_picture("visualizations/cross_domain_comparison.png", width=Inches(5.5))
 
-    # 5. Conclusion
     doc.add_heading("5. Conclusion", level=1)
     doc.add_paragraph(
         "We successfully implemented an end-to-end Multi-Granular Domain-Generalizable Person Re-Identification architecture. "
@@ -205,7 +190,5 @@ def create_report():
     doc.save(out_file)
     print(f"Report generated successfully: {out_file}")
 
-
 if __name__ == "__main__":
     create_report()
-

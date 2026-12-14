@@ -1,12 +1,3 @@
-"""
-Evaluate existing Phase 6 checkpoint on DukeMTMC-reID with:
-  1. Standard single-view cosine/Euclidean retrieval
-  2. + Horizontal Flip Test-Time Augmentation (Flip-TTA)
-  3. + k-Reciprocal Re-Ranking (Zhong et al., CVPR 2017)
-
-Measures the exact zero-retraining improvement on full DukeMTMC-reID (2,228 x 17,661).
-"""
-
 import argparse
 import json
 import os
@@ -25,7 +16,6 @@ from data.reid_dataset import ReIDImageDataset
 from data.transforms import build_transforms
 from models import build_model
 from evaluation.rerank import extract_features_tta, k_reciprocal_rerank
-
 
 def eval_fast_distmat(distmat, q_pids, g_pids, q_camids, g_camids, max_rank=10):
     indices = np.argsort(distmat, axis=1)
@@ -60,7 +50,6 @@ def eval_fast_distmat(distmat, q_pids, g_pids, q_camids, g_camids, max_rank=10):
         "mAP": round(float(np.mean(all_ap)) * 100, 2),
     }
 
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/phase6_domain.yaml")
@@ -87,7 +76,6 @@ def main():
     ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
     model.load_state_dict(ckpt["model"], strict=True)
 
-    # 1. Standard extraction (no flip)
     t0 = time.time()
     qf_std, qp, qc = extract_features_tta(model, q_loader, device, kind="domain", flip_tta=False)
     gf_std, gp, gc = extract_features_tta(model, g_loader, device, kind="domain", flip_tta=False)
@@ -95,7 +83,6 @@ def main():
     res_std = eval_fast_distmat(dist_std, qp, gp, qc, gc)
     print(f"[1] Standard (No TTA / No Rerank):         {res_std} ({time.time()-t0:.1f}s)")
 
-    # 2. + Flip-TTA
     t0 = time.time()
     qf_tta, _, _ = extract_features_tta(model, q_loader, device, kind="domain", flip_tta=True)
     gf_tta, _, _ = extract_features_tta(model, g_loader, device, kind="domain", flip_tta=True)
@@ -103,7 +90,6 @@ def main():
     res_tta = eval_fast_distmat(dist_tta, qp, gp, qc, gc)
     print(f"[2] + Horizontal Flip-TTA:               {res_tta} ({time.time()-t0:.1f}s)")
 
-    # 3. + k-Reciprocal Re-Ranking (on Flip-TTA features)
     t0 = time.time()
     dist_rr = k_reciprocal_rerank(qf_tta, gf_tta, k1=20, k2=6, lambda_value=0.3, device=device)
     res_rr = eval_fast_distmat(dist_rr, qp, gp, qc, gc)
@@ -121,7 +107,6 @@ def main():
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=2)
     print(f"\nSaved -> {args.out}")
-
 
 if __name__ == "__main__":
     main()

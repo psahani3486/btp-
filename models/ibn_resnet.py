@@ -1,20 +1,9 @@
-"""
-ResNet50-IBN-a backbone (Pan et al., ECCV 2018) for Domain-Generalizable Re-ID.
-
-Replaces the first BatchNorm (bn1) in Bottleneck blocks of layer1..layer3 with
-Instance-Batch Normalization (IBN): half the channels use InstanceNorm2d (removing
-camera-specific contrast, lighting, and color style), while the other half keep
-BatchNorm2d (preserving discriminative identity content). layer4 remains pure BN.
-"""
-
 import math
 import torch
 import torch.nn as nn
 from torchvision.models import resnet50, ResNet50_Weights
 
-
 class IBN(nn.Module):
-    """Split channels 50/50 between InstanceNorm2d and BatchNorm2d."""
 
     def __init__(self, planes, ratio=0.5):
         super().__init__()
@@ -27,7 +16,6 @@ class IBN(nn.Module):
         out1 = self.IN(split[0].contiguous())
         out2 = self.BN(split[1].contiguous())
         return torch.cat((out1, out2), dim=1)
-
 
 class IBNBottleneck(nn.Module):
     expansion = 4
@@ -65,7 +53,6 @@ class IBNBottleneck(nn.Module):
 
         out = out + residual
         return self.relu(out)
-
 
 class ResNetIBN(nn.Module):
     def __init__(self, layers=(3, 4, 6, 3), last_stride=1):
@@ -105,9 +92,8 @@ class ResNetIBN(nn.Module):
             layers.append(IBNBottleneck(self.inplanes, planes, ibn=ibn))
         return nn.Sequential(*layers)
 
-
 def _load_imagenet_into_ibn(ibn_model):
-    """Map standard ImageNet ResNet-50 weights cleanly into ResNet50-IBN-a."""
+
     src_sd = resnet50(weights=ResNet50_Weights.IMAGENET1K_V1).state_dict()
     dst_sd = ibn_model.state_dict()
 
@@ -115,7 +101,6 @@ def _load_imagenet_into_ibn(ibn_model):
         if k in dst_sd and dst_sd[k].shape == v.shape:
             dst_sd[k].copy_(v)
 
-    # Split layer1..layer3 bn1 tensors into IN (first half) + BN (second half)
     for layer_name in ("layer1", "layer2", "layer3"):
         layer = getattr(ibn_model, layer_name)
         for idx, block in enumerate(layer):
@@ -129,9 +114,8 @@ def _load_imagenet_into_ibn(ibn_model):
                 block.bn1.BN.running_mean.copy_(src_sd[f"{prefix}.running_mean"][half:])
                 block.bn1.BN.running_var.copy_(src_sd[f"{prefix}.running_var"][half:])
 
-
 def resnet50_ibn_a(last_stride=1, pretrained=True):
-    """Build ResNet50-IBN-a with optional ImageNet weight transfer."""
+
     model = ResNetIBN(layers=(3, 4, 6, 3), last_stride=last_stride)
     if pretrained:
         _load_imagenet_into_ibn(model)

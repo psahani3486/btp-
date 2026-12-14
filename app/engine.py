@@ -1,10 +1,4 @@
-"""
-Re-ID Inference Engine for Web Demo.
-Handles model loading, gallery feature extraction & caching, and real-time query matching.
-"""
-
 import os
-import glob
 import time
 import base64
 from io import BytesIO
@@ -18,6 +12,18 @@ from models import build_model
 from utils.config import load_config
 from data.dukemtmc import DukeMTMC
 
+def parse_duke_filename(filename):
+
+    if not filename:
+        return None, None
+    base = os.path.basename(filename)
+    m = DukeMTMC._pattern.search(base)
+    if not m:
+        return None, None
+    pid, camid = int(m.group(1)), int(m.group(2))
+    if pid <= 0:
+        return None, None
+    return pid, camid
 
 _MODEL_SPECS = [
     ("phase8_option2", "configs/phase8_option2_mixstyle_gem.yaml", "checkpoints/phase8_option2_mixstyle_gem.pth", "Phase 8: IBN-a + MixStyle + GeM + CosFace"),
@@ -27,12 +33,10 @@ _MODEL_SPECS = [
     ("phase5_adaptive", "configs/phase5_reliability.yaml", "checkpoints/phase5_reliability_sup.pth", "Phase 5: Adaptive Reliability (Frozen)"),
 ]
 
-
 class ReIDEngine:
     def __init__(self, duke_root="DukeMTMC-reID", device=None):
         self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.duke_root = duke_root
-        self.cfg = load_config("configs/phase5_reliability.yaml")
 
         self.models = {}
         self.model_transforms = {}
@@ -74,36 +78,16 @@ class ReIDEngine:
             raise RuntimeError("[Engine] No Re-ID checkpoints found to load.")
 
     def _setup_gallery(self):
-        print("[Engine] Setting up gallery index...")
+        print("[Engine] Setting up full DukeMTMC gallery index...")
         self.dm = DukeMTMC(self.duke_root, verbose=False)
+        self.gallery_items = list(self.dm.gallery)
+        self.gallery_pids = np.array([item[1] for item in self.gallery_items], dtype=np.int64)
+        self.gallery_cams = np.array([item[2] for item in self.gallery_items], dtype=np.int64)
+        self.gallery_names = [os.path.basename(item[0]) for item in self.gallery_items]
 
-        # Ensure EVERY sample query PID shown in the UI has matching gallery images
-        sample_q_pids = {s["person_id"] for s in self.get_sample_queries(count=16)}
+        num_pids = len(set(self.gallery_pids.tolist()))
+        print(f"[Engine] Indexed full gallery: {len(self.gallery_items)} images across {num_pids} IDs.")
 
-        selected_set = set()
-        selected_gallery = []
-        per_pid_counts = {}
-
-        # Add up to 15 gallery images for each of the 16 sample PIDs
-        for item in self.dm.gallery:
-            pid = item[1]
-            if pid in sample_q_pids and per_pid_counts.get(pid, 0) < 15:
-                selected_gallery.append(item)
-                selected_set.add(item[0])
-                per_pid_counts[pid] = per_pid_counts.get(pid, 0) + 1
-
-        # Fill up to 600 with diverse gallery distractors
-        for item in self.dm.gallery:
-            if len(selected_gallery) >= 600:
-                break
-            if item[0] not in selected_set:
-                selected_gallery.append(item)
-                selected_set.add(item[0])
-
-        self.gallery_items = selected_gallery
-        print(f"[Engine] Selected {len(self.gallery_items)} gallery candidates across {len(per_pid_counts)} sample PIDs.")
-
-        # Extract features for current model
         self.gallery_cache = {}
         self._index_gallery_for_model(self.current_model_key)
 
@@ -123,37 +107,38 @@ class ReIDEngine:
 
         cache_dir = "cache"
         os.makedirs(cache_dir, exist_ok=True)
-        cache_file = os.path.join(cache_dir, f"gallery_{model_key}_v2_{len(self.gallery_items)}.pt")
-        
+        cache_file = os.path.join(cache_dir, f"gallery_{model_key}_full_{len(self.gallery_items)}.pt")
+
         if os.path.exists(cache_file):
             print(f"[Engine] Loading cached gallery features for {model_key} from {cache_file}...")
             self.gallery_cache[model_key] = torch.load(cache_file, map_location="cpu", weights_only=False)
             print(f"[Engine] Loaded {self.gallery_cache[model_key].shape[0]} gallery vectors.")
             return
 
-        print(f"[Engine] Extracting gallery features in batches for {model_key}...")
+        print(f"[Engine] Extracting full gallery features in batches for {model_key}...")
         model = self.models[model_key]
         tfm = self.model_transforms[model_key]
         model.eval()
 
         feats = []
-        batch_size = 32
+        batch_size = 64
+        use_amp = (self.device.type == "cuda")
         for i in range(0, len(self.gallery_items), batch_size):
             batch_items = self.gallery_items[i : i + batch_size]
             imgs = [tfm(Image.open(p).convert("RGB")) for p, _, _ in batch_items]
             t_imgs = torch.stack(imgs, dim=0).to(self.device)
-            out = model(t_imgs)
-            fused = out["fused"]
-            fused = F.normalize(fused, p=2, dim=1)
+            with torch.amp.autocast("cuda", enabled=use_amp):
+                out = model(t_imgs)
+                fused = F.normalize(out["fused"].float(), p=2, dim=1)
             feats.append(fused.cpu())
 
-        cat_feats = torch.cat(feats, dim=0) # [N, 512]
+        cat_feats = torch.cat(feats, dim=0)
         self.gallery_cache[model_key] = cat_feats
         torch.save(cat_feats, cache_file)
         print(f"[Engine] Gallery indexed & cached successfully: {cat_feats.shape}")
 
     def get_sample_queries(self, count=16):
-        """Return a curated list of diverse sample queries with metadata & preview URL."""
+
         samples = []
         seen_pids = set()
         for path, pid, camid in self.dm.query:
@@ -170,35 +155,28 @@ class ReIDEngine:
         return samples
 
     def apply_synthetic_occlusion(self, pil_img, severity_pct=0.0):
-        """
-        severity_pct: 0 to 70 (%)
-        Draws a gray occlusion obstacle covering the specified fraction of the image.
-        """
+
         if severity_pct <= 0:
-            return pil_img, None
+            return pil_img
 
         w, h = pil_img.size
         occ_img = pil_img.copy()
         draw = ImageDraw.Draw(occ_img)
 
-        # Calculate occlusion box area = w * h * (severity_pct / 100)
         area_ratio = severity_pct / 100.0
-        # Aspect ratio between 0.5 and 2.0
+
         box_w = int(w * np.sqrt(area_ratio) * 1.2)
         box_h = int(h * np.sqrt(area_ratio) * 0.8)
         box_w = min(w - 2, max(10, box_w))
         box_h = min(h - 2, max(10, box_h))
 
-        # Position box in the middle or upper torso
         x0 = (w - box_w) // 2
         y0 = int(h * 0.25)
         x1 = x0 + box_w
         y1 = min(h - 2, y0 + box_h)
 
-        # Fill with obstacle color (neutral surveillance obstacle)
         draw.rectangle([x0, y0, x1, y1], fill=(128, 128, 128), outline=(60, 60, 60), width=2)
-        box_coords = [x0, y0, x1, y1]
-        return occ_img, box_coords
+        return occ_img
 
     @torch.no_grad()
     def _extract_query(self, key, proc_img):
@@ -214,21 +192,27 @@ class ReIDEngine:
         return fused, fixed, weights
 
     @torch.no_grad()
-    def search(self, pil_image, severity_pct=0.0, model_key="ensemble_7b_8", top_k=10, ground_truth_pid=None):
+    def search(
+        self,
+        pil_image,
+        severity_pct=0.0,
+        model_key="ensemble_7b_8",
+        top_k=10,
+        ground_truth_pid=None,
+        query_camid=None,
+        query_filename=None,
+    ):
         if model_key not in self.model_labels:
             model_key = self.current_model_key
 
         self._index_gallery_for_model(model_key)
 
-        # Apply synthetic occlusion if requested
-        proc_img, box_coords = self.apply_synthetic_occlusion(pil_image, severity_pct)
+        proc_img = self.apply_synthetic_occlusion(pil_image, severity_pct)
 
-        # Convert processed image to base64 for frontend display
         buffered = BytesIO()
         proc_img.save(buffered, format="JPEG")
         proc_b64 = f"data:image/jpeg;base64,{base64.b64encode(buffered.getvalue()).decode('utf-8')}"
 
-        # Forward pass (per-model resolution: 384x128 for Phase 8, 256x128 for Phases 5-7B)
         t_start = time.perf_counter()
         if model_key == "ensemble_7b_8":
             f7b, fx7b, w7b = self._extract_query("phase7b_scaled", proc_img)
@@ -240,11 +224,23 @@ class ReIDEngine:
             fused, fixed_fused, w_arr = self._extract_query(model_key, proc_img)
             weights = w_arr.tolist()
 
-        # Cosine similarity against gallery
-        g_feats = self.gallery_cache[model_key] # [N, 512]
-        
-        sims_adaptive = (fused @ g_feats.T).squeeze(0).numpy() # [N]
-        sims_fixed = (fixed_fused @ g_feats.T).squeeze(0).numpy() # [N]
+        g_feats = self.gallery_cache[model_key]
+
+        sims_adaptive = (fused @ g_feats.T).squeeze(0).numpy()
+        sims_fixed = (fixed_fused @ g_feats.T).squeeze(0).numpy()
+
+        valid_mask = np.ones(len(self.gallery_items), dtype=bool)
+        if query_filename:
+            q_base = os.path.basename(query_filename)
+            valid_mask &= np.array([name != q_base for name in self.gallery_names], dtype=bool)
+        if ground_truth_pid is not None and query_camid is not None:
+            same_pid = self.gallery_pids == ground_truth_pid
+            has_cross_cam = np.any(same_pid & (self.gallery_cams != query_camid) & valid_mask)
+            if has_cross_cam:
+                valid_mask &= ~(same_pid & (self.gallery_cams == query_camid))
+
+        sims_adaptive = np.where(valid_mask, sims_adaptive, -np.inf)
+        sims_fixed = np.where(valid_mask, sims_fixed, -np.inf)
 
         top_indices_adaptive = np.argsort(-sims_adaptive)[:top_k]
         top_indices_fixed = np.argsort(-sims_fixed)[:top_k]
@@ -265,7 +261,6 @@ class ReIDEngine:
                 "url": f"/api/image/gallery/{fname}",
             })
 
-        # Fixed top-1
         idx_f0 = top_indices_fixed[0]
         f0_path, f0_pid, f0_camid = self.gallery_items[idx_f0]
         fixed_top1 = {
@@ -289,6 +284,8 @@ class ReIDEngine:
             "top_matches": results_adaptive,
             "fixed_top1_comparison": fixed_top1,
             "model_used": model_key,
+            "ground_truth_pid": ground_truth_pid,
+            "query_camera_id": query_camid,
             "latency_ms": round(latency_ms, 1),
             "gallery_size": len(self.gallery_items),
             "device": str(self.device).upper(),

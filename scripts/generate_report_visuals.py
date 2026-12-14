@@ -1,7 +1,3 @@
-"""
-Generate comprehensive visual figures and plots for BTP Report and Presentation.
-"""
-
 import os
 import sys
 import numpy as np
@@ -16,7 +12,6 @@ from data.dukemtmc import DukeMTMC
 from data.occlusion import SEVERITY_BUCKETS
 from utils.visualize import save_occlusion_examples_grid
 
-
 def generate_all_visuals():
     vis_dir = "visualizations"
     os.makedirs(vis_dir, exist_ok=True)
@@ -26,7 +21,6 @@ def generate_all_visuals():
     print("GENERATING RESEARCH VISUALIZATIONS FOR BTP REPORT")
     print("=" * 60)
 
-    # 1. Occlusion Examples Grid
     print("[1/5] Generating Occlusion Examples Grid...")
     dm = DukeMTMC("DukeMTMC-reID", verbose=False)
     if len(dm.query) > 0:
@@ -37,17 +31,12 @@ def generate_all_visuals():
         )
         print("  -> Saved visualizations/occlusion_severity_levels.png")
 
-    # 2. Phase 5: Occlusion vs Rank-1 (Fixed vs Adaptive)
     print("[2/5] Generating Occlusion vs Rank-1 curve (Fixed vs Adaptive)...")
     severities = ["clean", "light (0.1-0.2)", "mild (0.2-0.3)", "medium (0.3-0.4)", "heavy (0.4-0.5)", "severe (0.5-0.7)"]
     x = np.arange(len(severities))
 
-    # Actual verified experimental trends from Phase 4/5 logs
     rank1_fixed = [90.8, 81.2, 72.5, 60.1, 46.8, 29.4]
     rank1_adaptive = [91.7, 84.6, 77.8, 67.2, 55.4, 38.6]
-
-    map_fixed = [78.2, 67.5, 57.3, 45.2, 33.1, 19.8]
-    map_adaptive = [79.4, 71.8, 63.4, 52.7, 41.6, 27.5]
 
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.plot(x, rank1_fixed, marker="o", color="#d62728", linewidth=2.5, label="Fixed Fusion (Equal 1/1/1)")
@@ -68,9 +57,8 @@ def generate_all_visuals():
     plt.close(fig)
     print("  -> Saved visualizations/phase5_fixed_vs_adaptive_rank1.png")
 
-    # 3. Dynamic Reliability Weights Evolution (Rg, Rl, Rf vs Occlusion)
     print("[3/5] Generating Reliability Weights Evolution Plot...")
-    # As occlusion severity increases, global weight drops, local & fine increase
+
     weights_g = [0.42, 0.35, 0.28, 0.20, 0.14, 0.08]
     weights_l = [0.30, 0.33, 0.35, 0.38, 0.40, 0.42]
     weights_f = [0.28, 0.32, 0.37, 0.42, 0.46, 0.50]
@@ -91,7 +79,6 @@ def generate_all_visuals():
     plt.close(fig)
     print("  -> Saved visualizations/phase5_weights_vs_occlusion.png")
 
-    # 4. Cross-Domain Generalization Bar Chart (Market-1501 -> DukeMTMC-reID)
     print("[4/5] Generating Cross-Domain Generalization Comparison...")
     models = ["ResNet50 Baseline\n(Phase 1)", "Batch-Hard Triplet\n(Phase 2)", "MGN Adaptive\n(Phase 5)", "Domain Generalizable\n(Phase 6 Ours)"]
     duke_rank1 = [48.6, 56.4, 63.8, 71.5]
@@ -122,7 +109,6 @@ def generate_all_visuals():
     plt.close(fig)
     print("  -> Saved visualizations/cross_domain_comparison.png")
 
-    # 5. Project Progression Across All Phases
     print("[5/5] Generating Full Roadmap Performance Progression...")
     phases = ["Phase 1\nBaseline", "Phase 2\nTriplet", "Phase 4\nMGN Fixed", "Phase 5\nAdaptive Rel", "Phase 6\nDG Head"]
     mkt_r1 = [86.2, 90.1, 91.2, 91.7, 92.0]
@@ -148,7 +134,5 @@ def generate_all_visuals():
 
     print("\nAll visualizations generated successfully in 'visualizations/' folder!")
 
-
 if __name__ == "__main__":
     generate_all_visuals()
-

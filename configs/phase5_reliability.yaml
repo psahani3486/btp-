@@ -1,22 +1,6 @@
-# =============================================================================
-# Phase 5 - Adaptive Reliability Estimator (MAIN contribution).
-#
-# Loads the frozen Phase-4 multi-granular backbone (checkpoints/phase4_mgn.pth)
-# and trains ONLY a small reliability MLP + a fused-feature ID classifier. The
-# MLP reads the three branch embeddings and predicts per-image softmax weights
-# R=[Rg,Rl,Rf]; the retrieval feature is F = Rg*g + Rl*l + Rf*f.
-#
-# Training runs on a MIX of clean and synthetically-occluded images
-# (occlusion_aug) so the MLP has a signal to learn reliability from. Only the MLP
-# trains -> tiny VRAM, fewer epochs needed than Phase 4.
-# =============================================================================
-
 seed: 42
-exp_name: phase5_reliability_sup   # attempt 3: train-time reliability SUPERVISION
-# history: attempt1 phase5_reliability (naive -> collapsed to fine);
-#          attempt2 phase5_reliability_bal (+load-balance -> no collapse but constant+noisy, not adaptive)
+exp_name: phase5_reliability_sup
 
-# Frozen Phase-4 weights loaded into the backbone+branches before training.
 phase4_checkpoint: checkpoints/phase4_mgn.pth
 
 dataset:
@@ -33,7 +17,7 @@ input:
   pixel_std:  [0.229, 0.224, 0.225]
 
 dataloader:
-  batch_size:  32          # P*K = 8*4
+  batch_size:  32
   num_workers: 4
   pin_memory:  true
 
@@ -46,14 +30,6 @@ augmentation:
   pad: 10
   random_erasing: 0.0
 
-# TRAIN-time occlusion. Two mutually-exclusive modes:
-#  * occlusion_aug         (attempts 1-2): occlusion applied inside the transform;
-#                          the gate gets NO target, only the task loss.
-#  * occlusion_supervision (attempt 3):   occlusion applied by OcclusionSupervisor,
-#                          which ALSO returns a survival-based target reliability
-#                          per image (data/occlusion_supervision.py). Adds a
-#                          "target_r" field to each train sample -> supervised gate.
-# Enable exactly ONE. The eval pipeline is untouched (evaluation stays deterministic).
 occlusion_aug:
   enabled:  false
   p:        0.5
@@ -69,25 +45,21 @@ occlusion_supervision:
   fill:     mean
 
 model:
-  name: reliability         # <-- ReliabilityMGN (wraps a frozen MGN)
-  pretrained:  true         # (unused: MGN weights come from phase4_checkpoint)
+  name: reliability
+  pretrained:  true
   last_stride: 1
   embed_dim:   512
   num_stripes: 4
   fine_grid:   [4, 2]
-  rel_hidden:  128          # reliability MLP hidden width
-  freeze_backbone: true     # only the MLP + fused classifier train
+  rel_hidden:  128
+  freeze_backbone: true
 
 loss:
   label_smoothing: 0.0
   triplet_weight: 1.0
   triplet_margin: 0.3
   triplet_soft_margin: false
-  # MoE-style load-balance (attempt 2): balance_weight * ||mean_batch(R) - 1/3||^2.
-  # OFF for attempt 3 to isolate the supervision as the single new component.
   balance_weight: 0.0
-  # Train-time reliability supervision (attempt 3): sup_weight * soft-CE(target_R, R),
-  # where target_R is the survival-based target from occlusion_supervision.
   sup_weight: 1.0
 
 optim:
@@ -100,7 +72,7 @@ optim:
   gamma: 0.1
 
 train:
-  max_epochs: 30            # only the small MLP trains -> converges fast
+  max_epochs: 30
   use_amp: true
   eval_period: 10
   log_period: 1

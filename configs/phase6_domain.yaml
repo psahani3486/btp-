@@ -1,12 +1,3 @@
-# =============================================================================
-# Phase 6 - Domain Generalization via GRL and Domain Discriminator
-#
-# Combines the Multi-Granular Adaptive Reliability framework with an
-# adversarial Domain Discriminator. Adversarial learning forces the model to
-# discard camera/domain-specific noise while retaining identity-discriminative
-# and occlusion-robust features.
-# =============================================================================
-
 seed: 42
 exp_name: phase6_domain_generalizable
 
@@ -69,4 +60,3 @@ train:
     name: warmup_cosine
     warmup_epochs: 5
     min_lr: 1e-6
-

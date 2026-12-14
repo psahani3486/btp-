@@ -1,15 +1,6 @@
-"""
-MixStyle (Zhou et al., ICLR 2021) for Domain-Generalizable Re-ID.
-
-Probabilistically mixes per-instance channel mean and standard deviation across
-samples in early CNN stages during training, synthesizing novel camera/lighting
-feature styles with zero extra learnable parameters. Inactive at eval time.
-"""
-
 import random
 import torch
 import torch.nn as nn
-
 
 class MixStyle(nn.Module):
     def __init__(self, p=0.5, alpha=0.1, eps=1e-6):

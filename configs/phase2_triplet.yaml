@@ -1,10 +1,3 @@
-# =============================================================================
-# Phase 2 — ResNet50 baseline + Batch-Hard Triplet Loss
-# IDENTICAL to phase1_baseline.yaml except for the two additions marked "NEW",
-# so any change in results is attributable to the triplet loss alone.
-#     L = L_ID + triplet_weight * L_triplet
-# =============================================================================
-
 seed: 42
 exp_name: phase2_triplet
 
@@ -22,15 +15,13 @@ input:
   pixel_std:  [0.229, 0.224, 0.225]
 
 dataloader:
-  batch_size:  32          # P*K = 8*4 (conservative for 4 GB VRAM)
+  batch_size:  32
   num_workers: 4
   pin_memory:  true
 
-# NEW: PK identity sampler (needed so each batch has K images per identity,
-# giving the batch-hard triplet loss positive pairs to mine).
 sampler:
   type: pk
-  num_instances: 4         # K images per identity; P = batch_size / K = 8
+  num_instances: 4
 
 augmentation:
   random_horizontal_flip: 0.5
@@ -41,12 +32,11 @@ model:
   name: resnet50_baseline
   pretrained:  true
   last_stride: 1
-  use_bnneck:  false        # kept OFF (same as Phase 1) to isolate triplet effect
+  use_bnneck:  false
 
 loss:
-  label_smoothing: 0.0      # plain CE, same as Phase 1
-  # NEW: triplet loss settings
-  triplet_weight: 1.0       # L = L_ID + 1.0 * L_triplet
+  label_smoothing: 0.0
+  triplet_weight: 1.0
   triplet_margin: 0.3
   triplet_soft_margin: false
 

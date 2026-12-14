@@ -1,20 +1,7 @@
-"""
-Multi-granular trainer (Phase 4).
-
-Each of the three branches (global / local / fine) is supervised independently:
-
-    L = sum_b CE(logits_b, y)  +  triplet_weight * sum_b triplet(emb_b, y)
-
-Supervising every branch on its own keeps each granularity individually
-discriminative, which is what makes the test-time A/B/C fusion ablation fair and
-what the later reliability estimator (Phase 5) will weight.
-"""
-
 import torch
 from tqdm import tqdm
 
 from utils.meters import AverageMeter, accuracy
-
 
 class MGNTrainer:
     def __init__(self, model, id_loss, triplet_loss, optimizer, scheduler,
@@ -58,7 +45,7 @@ class MGNTrainer:
             loss_m.update(loss.item(), bs)
             id_m.update(float(l_id.item()), bs)
             tri_m.update(float(l_tri.item()), bs)
-            acc_m.update(accuracy(logits["global"].detach(), pids), bs)  # global-branch acc
+            acc_m.update(accuracy(logits["global"].detach(), pids), bs)
             pbar.set_postfix(loss=f"{loss_m.avg:.3f}", acc=f"{acc_m.avg:.3f}")
 
             if max_iters is not None and (it + 1) >= max_iters:

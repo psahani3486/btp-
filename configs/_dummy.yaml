@@ -1,5 +1,3 @@
-# Config used ONLY to smoke-test the loader against the synthetic dummy dataset
-# produced by scripts/make_dummy_market1501.py. Not for experiments.
 seed: 42
 
 dataset:
@@ -16,8 +14,8 @@ input:
   pixel_std:  [0.229, 0.224, 0.225]
 
 dataloader:
-  batch_size:  8          # small: the dummy set only has a handful of images
-  num_workers: 0          # 0 workers -> simplest/most portable for a quick test
+  batch_size:  8
+  num_workers: 0
   pin_memory:  false
 
 augmentation:

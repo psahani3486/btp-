@@ -1,21 +1,3 @@
-"""
-Phase 3 experiment: evaluate a trained model under increasing synthetic
-occlusion of the QUERY images (the gallery is kept clean).
-
-Design of the controlled experiment:
-  * The gallery is extracted ONCE (clean) and reused for every severity.
-  * For each severity bucket the SAME query images are occluded with a random
-    rectangle whose area falls in that bucket's range, then re-evaluated.
-  * Occlusion is deterministic (seeded, num_workers=0) so the run is reproducible.
-
-Question being answered: does increasing occlusion reduce Rank-1 / mAP, and by
-how much? This is the baseline degradation curve that later phases must improve.
-
-Usage:
-    python scripts/eval_occlusion.py --config configs/phase2_triplet.yaml \
-        --checkpoint checkpoints/phase2_triplet.pth --fill mean
-"""
-
 import argparse
 import json
 import os
@@ -34,7 +16,6 @@ from data import Market1501, ReIDImageDataset, build_transforms
 from data.occlusion import RectangleOcclusion, SEVERITY_BUCKETS
 from models import build_model
 from evaluation import extract_features, distmat_from_features, eval_market1501
-
 
 def main():
     p = argparse.ArgumentParser()
@@ -65,7 +46,6 @@ def main():
     mean, std = cfg["input"]["pixel_mean"], cfg["input"]["pixel_std"]
     test_tfm = build_transforms(cfg, is_train=False)
 
-    # ---- gallery features once (clean) ----
     gallery_loader = DataLoader(
         ReIDImageDataset(dm.gallery, test_tfm),
         batch_size=dl["batch_size"], shuffle=False,
@@ -73,19 +53,18 @@ def main():
     gf, g_pids, g_camids, _ = extract_features(model, gallery_loader, device,
                                                use_amp, desc="gallery (clean)")
 
-    # ---- sweep over severities ----
     results = []
     print("\n severity | Rank-1  Rank-5  Rank-10   mAP")
     print(" ---------|-------------------------------")
     for label, lo, hi in SEVERITY_BUCKETS:
         if hi <= 0.0:
-            q_tfm = test_tfm                      # clean reference
+            q_tfm = test_tfm
         else:
             occ = RectangleOcclusion(lo, hi, fill=args.fill, mean=mean, std=std)
             q_tfm = T.Compose(list(test_tfm.transforms) + [occ])
 
         query_set = ReIDImageDataset(dm.query, q_tfm)
-        # num_workers=0 + reseed => identical occlusion every run (reproducible).
+
         set_seed(seed)
         query_loader = DataLoader(query_set, batch_size=dl["batch_size"],
                                   shuffle=False, num_workers=0)
@@ -101,7 +80,6 @@ def main():
         print(f" {label:8s} | {cmc[0]*100:5.2f}   {cmc[4]*100:5.2f}   "
               f"{cmc[9]*100:5.2f}   {mAP*100:5.2f}")
 
-    # ---- save record + plots + example grid ----
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     exp_dir = os.path.join(PROJECT_ROOT, "experiments", f"phase3_occlusion_{ts}")
     os.makedirs(exp_dir, exist_ok=True)
@@ -116,7 +94,6 @@ def main():
         os.path.join(vis, "phase3_occlusion_examples.png"),
         num_examples=6, seed=seed, fill=args.fill)
 
-    # degradation summary
     clean_r1 = results[0]["rank1"] * 100
     worst_r1 = results[-1]["rank1"] * 100
     clean_map = results[0]["mAP"] * 100
@@ -129,7 +106,6 @@ def main():
     print(f"curve    -> {curve_path}")
     print(f"examples -> {grid_path}")
     print("=" * 64)
-
 
 if __name__ == "__main__":
     main()

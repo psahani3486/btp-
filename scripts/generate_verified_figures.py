@@ -1,8 +1,3 @@
-"""
-Generate 100% verified figures from actual trained checkpoints and datasets
-for the Project Review Report (.docx) and Presentation (.pptx).
-"""
-
 import json
 import os
 import sys
@@ -25,9 +20,8 @@ from data.occlusion import RectangleOcclusion, SEVERITY_BUCKETS
 from models.reliability import build_reliability
 from models.domain import DomainGeneralizableModel
 
-
 def generate_architecture_diagram(out_path):
-    """Draw a clean block diagram of the proposed architecture."""
+
     fig, ax = plt.subplots(figsize=(12, 5.8))
     ax.set_xlim(0, 12)
     ax.set_ylim(0, 6)
@@ -56,12 +50,10 @@ def generate_architecture_diagram(out_path):
     ax.text(6.0, 5.65, "Multi-Granular Domain-Generalizable Person Re-ID Architecture",
             ha="center", va="center", fontsize=13, fontweight="bold", color="#0f172a")
 
-    # Input & Backbone
     box(0.25, 2.35, 1.45, 1.3, "Input Image", "3 x 256 x 128\n(+ Train Occlusion)", fc="#f8fafc", ec="#475569")
     box(2.05, 2.35, 1.75, 1.3, "ResNet-50 Base", "last_stride = 1\nMap: 2048 x 16 x 8", fc="#dbeafe", ec="#1d4ed8")
     arrow(1.78, 3.0, 1.98, 3.0)
 
-    # 3 Granular Branches
     box(4.25, 4.05, 2.0, 1.05, "Global Branch", "GAP -> Linear+BN\n512-d (g)", fc="#dcfce7", ec="#15803d")
     box(4.25, 2.48, 2.0, 1.05, "Local Branch", "4x1 Stripes -> Linear+BN\n512-d (l)", fc="#fef3c7", ec="#b45309")
     box(4.25, 0.90, 2.0, 1.05, "Fine Branch", "4x2 Grid -> Linear+BN\n512-d (f)", fc="#f3e8ff", ec="#7e22ce")
@@ -70,7 +62,6 @@ def generate_architecture_diagram(out_path):
     arrow(3.88, 3.00, 4.18, 3.00)
     arrow(3.88, 2.75, 4.18, 1.42)
 
-    # Reliability MLP & Adaptive Fusion
     box(6.75, 3.55, 2.1, 1.35, "Reliability MLP", "Input: [g_hat, l_hat, f_hat]\n1536 -> 128 -> Softmax\nR = [Rg, Rl, Rf]", fc="#fee2e2", ec="#b91c1c")
     box(6.75, 1.45, 2.1, 1.45, "Adaptive Fusion", "F = Rg*g + Rl*l + Rf*f\n(512-d Retrieval Vector)", fc="#e0e7ff", ec="#4338ca")
 
@@ -83,7 +74,6 @@ def generate_architecture_diagram(out_path):
     arrow(6.32, 1.35, 6.68, 1.85)
     arrow(7.80, 3.47, 7.80, 2.98, color="#b91c1c")
 
-    # Heads: ID + Triplet and GRL + Domain Discriminator
     box(9.35, 3.45, 2.35, 1.30, "Identity + Triplet Head", "CE ID Loss + Batch-Hard\nTriplet Metric Loss", fc="#ecfdf5", ec="#059669")
     box(9.35, 1.15, 2.35, 1.50, "GRL + Discriminator", "Gradient Reversal Layer\n512 -> 256 -> 6 Cameras\n(Domain-Invariant Loss)", fc="#fff7ed", ec="#ea580c")
 
@@ -95,7 +85,6 @@ def generate_architecture_diagram(out_path):
     fig.savefig(out_path, dpi=220, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved architecture diagram -> {out_path}")
-
 
 @torch.no_grad()
 def measure_real_weights_and_qualitative():
@@ -117,7 +106,6 @@ def measure_real_weights_and_qualitative():
         T.Normalize(mean=mean, std=std),
     ])
 
-    # Load cached 250-gallery features
     g_cache_path = "cache/gallery_phase6_domain_250.pt"
     sample_q_pids = {pid for _, pid, _ in dm.query[:30]}
     selected_set, selected_gallery = set(), []
@@ -134,7 +122,6 @@ def measure_real_weights_and_qualitative():
 
     g_feats = torch.load(g_cache_path, map_location="cpu", weights_only=False)
 
-    # 1. Measure real learned reliability weights over 80 DukeMTMC queries across SEVERITY_BUCKETS
     subset_queries = dm.query[:80]
     weight_records = []
     for label, lo, hi in SEVERITY_BUCKETS:
@@ -167,7 +154,6 @@ def measure_real_weights_and_qualitative():
         json.dump({"model": "phase6_domain_generalizable.pth", "dataset": "DukeMTMC-reID (N=80 queries)",
                    "records": weight_records}, f, indent=2)
 
-    # Plot real measured weights
     fig, ax = plt.subplots(figsize=(7.5, 4.4))
     xs = np.arange(len(weight_records))
     labels = [r["bucket"] for r in weight_records]
@@ -197,7 +183,6 @@ def measure_real_weights_and_qualitative():
     plt.close(fig)
     print("Saved real measured weight plot -> visualizations/real_weights_vs_occlusion.png")
 
-    # 2. Generate real qualitative retrieval grid (3 queries at 0% clean and 30-50% occluded)
     chosen_indices = []
     seen_pids = set()
     for idx, (_, pid, _) in enumerate(dm.query):
@@ -213,13 +198,13 @@ def measure_real_weights_and_qualitative():
         return (t.cpu() * s + m).clamp(0, 1).permute(1, 2, 0).numpy()
 
     rows = len(chosen_indices) * 2
-    cols = 6  # Query + Top-5
+    cols = 6
     fig, axes = plt.subplots(rows, cols, figsize=(10.5, 2.25 * rows))
     set_seed(7)
     occ_heavy = RectangleOcclusion(0.3, 0.5, fill="mean", mean=mean, std=std)
 
     for q_idx_pos, q_idx in enumerate(chosen_indices):
-        q_path, q_pid, q_cam = dm.query[q_idx]
+        q_path, q_pid, _ = dm.query[q_idx]
         t_clean = base_tfm(Image.open(q_path).convert("RGB"))
         t_occ = occ_heavy(t_clean.clone())
 
@@ -240,7 +225,7 @@ def measure_real_weights_and_qualitative():
                 sp.set_color("#0f172a"); sp.set_linewidth(2)
 
             for k, g_i in enumerate(top5):
-                g_path, g_pid, g_cam = selected_gallery[g_i]
+                g_path, g_pid, _ = selected_gallery[g_i]
                 correct = (g_pid == q_pid)
                 col = "#16a34a" if correct else "#dc2626"
                 ax_g = axes[r, k + 1]
@@ -256,7 +241,6 @@ def measure_real_weights_and_qualitative():
     fig.savefig("visualizations/real_retrieval_qualitative.png", dpi=180)
     plt.close(fig)
     print("Saved real qualitative retrieval grid -> visualizations/real_retrieval_qualitative.png")
-
 
 if __name__ == "__main__":
     generate_architecture_diagram("visualizations/architecture_diagram.png")

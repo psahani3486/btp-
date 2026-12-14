@@ -1,11 +1,3 @@
-"""
-Run complete, genuine ablation and cross-domain evaluation across all trained
-phases (Phase 1, Phase 2, Phase 4 MGN A/B/C, Phase 5 Adaptive, Phase 6 DG)
-on the full DukeMTMC-reID benchmark (2,228 queries vs 17,661 gallery images).
-Also measures occlusion robustness (clean vs 30-50% vs 50-70%) comparing
-Fixed MGN fusion vs Adaptive Reliability + DG.
-"""
-
 import json
 import os
 import sys
@@ -25,10 +17,7 @@ from data.reid_dataset import ReIDImageDataset
 from data.transforms import build_transforms
 from data.occlusion import RectangleOcclusion
 from models import build_model
-from evaluation.metrics import eval_market1501
-from evaluation.evaluator import distmat_from_features
 from evaluation.mgn_eval import fuse
-
 
 @torch.no_grad()
 def extract_single_vec(model, loader, device, kind="baseline"):
@@ -49,7 +38,6 @@ def extract_single_vec(model, loader, device, kind="baseline"):
         camids.append(batch["camera_id"].numpy())
     return torch.cat(feats, dim=0), np.concatenate(pids), np.concatenate(camids)
 
-
 @torch.no_grad()
 def extract_mgn_branches(model, loader, device):
     model.eval()
@@ -65,12 +53,11 @@ def extract_mgn_branches(model, loader, device):
         camids.append(batch["camera_id"].numpy())
     return {b: torch.cat(v, dim=0) for b, v in b_feats.items()}, np.concatenate(pids), np.concatenate(camids)
 
-
 def eval_reid_fast(qf, q_pids, q_camids, gf, g_pids, g_camids, device, max_rank=10):
-    """Exact GPU-accelerated equivalent of evaluation.metrics.eval_market1501."""
+
     qf_d = F.normalize(qf.to(device), p=2, dim=1)
     gf_d = F.normalize(gf.to(device), p=2, dim=1)
-    # Cosine similarity descending == Euclidean distance ascending on unit-norm vectors
+
     sims = qf_d @ gf_d.T
     indices = torch.argsort(sims, dim=1, descending=True).cpu().numpy()
 
@@ -103,7 +90,6 @@ def eval_reid_fast(qf, q_pids, q_camids, gf, g_pids, g_camids, device, max_rank=
     cmc_avg = np.asarray(all_cmc, dtype=np.float32).mean(axis=0)
     return cmc_avg, float(np.mean(all_ap))
 
-
 def score_vectors(qf, q_pids, q_camids, gf, g_pids, g_camids, device=torch.device("cpu")):
     cmc, m_ap = eval_reid_fast(qf, q_pids, q_camids, gf, g_pids, g_camids, device, max_rank=10)
     return {
@@ -112,7 +98,6 @@ def score_vectors(qf, q_pids, q_camids, gf, g_pids, g_camids, device=torch.devic
         "rank10": round(float(cmc[9]) * 100, 2),
         "mAP": round(float(m_ap) * 100, 2),
     }
-
 
 def main():
     set_seed(42)
@@ -133,7 +118,6 @@ def main():
 
     results = []
 
-    # 1. Phase 1: ResNet-50 Baseline
     t0 = time.time()
     cfg1 = load_config("configs/phase1_baseline.yaml")
     m1 = build_model(cfg1, num_classes=751).to(device)
@@ -147,7 +131,6 @@ def main():
     print(f"[Phase 1] {r1} ({time.time()-t0:.1f}s)")
     del m1; torch.cuda.empty_cache()
 
-    # 2. Phase 2: Batch-Hard Triplet
     t0 = time.time()
     cfg2 = load_config("configs/phase2_triplet.yaml")
     m2 = build_model(cfg2, num_classes=751).to(device)
@@ -161,7 +144,6 @@ def main():
     print(f"[Phase 2] {r2} ({time.time()-t0:.1f}s)")
     del m2; torch.cuda.empty_cache()
 
-    # 3. Phase 4: MGN (Config A/B/C)
     t0 = time.time()
     cfg4 = load_config("configs/phase4_mgn.yaml")
     m4 = build_model(cfg4, num_classes=751).to(device)
@@ -179,7 +161,6 @@ def main():
         results.append(rm)
         print(f"[{label}] {rm}")
 
-    # Also evaluate Phase 4C under 30-50% & 50-70% occlusion on DukeMTMC
     occ_comparison = []
     for occ_lbl, lo, hi in [("clean", 0.0, 0.0), ("30-50%", 0.3, 0.5), ("50-70%", 0.5, 0.7)]:
         if hi == 0.0:
@@ -199,7 +180,6 @@ def main():
         print(f"[Occ {occ_lbl} | Phase 4C Fixed] {rm_occ}")
     del m4; torch.cuda.empty_cache()
 
-    # 4. Phase 5: Adaptive Reliability
     t0 = time.time()
     cfg5 = load_config("configs/phase5_reliability.yaml")
     m5 = build_model(cfg5, num_classes=751).to(device)
@@ -213,7 +193,6 @@ def main():
     print(f"[Phase 5] {r5} ({time.time()-t0:.1f}s)")
     del m5; torch.cuda.empty_cache()
 
-    # 5. Phase 6: Domain Generalizable (GRL)
     t0 = time.time()
     cfg6 = load_config("configs/phase6_domain.yaml")
     m6 = build_model(cfg6, num_classes=751).to(device)
@@ -226,7 +205,6 @@ def main():
     results.append(r6)
     print(f"[Phase 6] {r6} ({time.time()-t0:.1f}s)")
 
-    # Phase 6 occlusion sweep
     for occ_lbl, lo, hi in [("clean", 0.0, 0.0), ("30-50%", 0.3, 0.5), ("50-70%", 0.5, 0.7)]:
         if hi == 0.0:
             rm6 = dict(r6)
@@ -252,7 +230,6 @@ def main():
     with open("experiments/full_dukemtmc_ablation.json", "w", encoding="utf-8") as f:
         json.dump(out, f, indent=2)
     print("\nSaved verified full ablation results -> experiments/full_dukemtmc_ablation.json")
-
 
 if __name__ == "__main__":
     main()

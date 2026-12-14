@@ -1,36 +1,9 @@
-"""
-Phase-1 trainer: identity-classification training loop.
-
-One epoch:
-    for each batch:
-        logits, _ = model(images)        # forward
-        loss = id_loss(logits, pids)     # cross-entropy
-        backward + optimizer step        # (with AMP if enabled)
-    step the LR scheduler (once per epoch)
-
-Mixed precision (AMP) is used by default because the GPU here has only 4 GB of
-VRAM; AMP roughly halves activation memory and speeds things up, letting us fit
-a batch size of 32 with ResNet50.
-"""
-
 import torch
 from tqdm import tqdm
 
 from utils.meters import AverageMeter, accuracy
 
-
 class Phase1Trainer:
-    """
-    General Re-ID trainer (used from Phase 1 onward).
-
-    Loss = L_ID  [+ triplet_weight * L_triplet]
-
-      * L_ID      : cross-entropy on the classifier logits.
-      * L_triplet : optional batch-hard triplet loss on the GLOBAL feature
-                    (the pre-classifier embedding the model returns in train
-                    mode). Enabled by passing `triplet_loss`; if None the trainer
-                    behaves exactly like the Phase-1 ID-only baseline.
-    """
 
     def __init__(self, model, id_loss, optimizer, scheduler, device,
                  use_amp=True, logger=None, triplet_loss=None, triplet_weight=1.0):
@@ -63,8 +36,7 @@ class Phase1Trainer:
                 logits, global_feat = self.model(imgs)
                 l_id = self.id_loss(logits, pids)
                 if self.triplet_loss is not None:
-                    # Triplet operates in float32 for numerical stability of the
-                    # pairwise distances (sqrt); global_feat may be half under AMP.
+
                     l_tri = self.triplet_loss(global_feat.float(), pids)
                     loss = l_id + self.triplet_weight * l_tri
                 else:

@@ -1,11 +1,3 @@
-"""
-Evaluate a trained Phase-1 checkpoint (no training) and write a retrieval grid.
-
-Usage:
-    python scripts/eval_phase1.py --config configs/phase1_baseline.yaml \
-        --checkpoint checkpoints/phase1_baseline.pth
-"""
-
 import argparse
 import os
 import sys
@@ -18,7 +10,6 @@ from utils import set_seed, load_config, PROJECT_ROOT, save_retrieval_grid
 from data import build_dataloaders
 from models import build_model
 from evaluation import evaluate
-
 
 def main():
     p = argparse.ArgumentParser()
@@ -35,7 +26,6 @@ def main():
     dm, loaders = build_dataloaders(cfg, verbose=True)
     model = build_model(cfg, dm.num_train_pids).to(device)
 
-    # weights_only=False: our own checkpoint bundles the config dict too.
     ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
     model.load_state_dict(ckpt["model"])
     print(f"Loaded checkpoint '{args.checkpoint}' (epoch {ckpt.get('epoch','?')}).")
@@ -49,7 +39,6 @@ def main():
                             f"{cfg['exp_name']}_retrieval.png")
     save_retrieval_grid(cache, vis_path, num_queries=args.num_queries, topk=args.topk)
     print(f"retrieval grid -> {vis_path}")
-
 
 if __name__ == "__main__":
     main()

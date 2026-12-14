@@ -1,19 +1,9 @@
-"""
-DukeMTMC-reID directory parser.
-
-Parsed into train / query / gallery splits of (image_path, person_id, camera_id).
-Used primarily for Cross-Domain Generalization evaluation (Market -> Duke).
-"""
-
 import os
 import re
 import glob
 
-
 class DukeMTMC:
-    """
-    Parse DukeMTMC-reID dataset root into train / query / gallery splits.
-    """
+
     _pattern = re.compile(r"([-\d]+)_c(\d)")
 
     def __init__(self, root="DukeMTMC-reID",
@@ -83,4 +73,3 @@ class DukeMTMC:
         pids = {pid for _, pid, _ in data}
         cams = {cam for _, _, cam in data}
         return len(pids), len(data), len(cams)
-

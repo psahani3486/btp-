@@ -1,10 +1,3 @@
-"""
-Print dataset statistics for a Re-ID dataset (no DataLoader / no images loaded).
-
-Usage:
-    python scripts/dataset_stats.py --config configs/market1501.yaml
-"""
-
 import argparse
 import os
 import sys
@@ -13,7 +6,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from utils import load_config
 from data import Market1501
-
 
 def _split_stats(name, data):
     pids = {p for _, p, _ in data}
@@ -25,7 +17,6 @@ def _split_stats(name, data):
     avg = sum(counts) / len(counts) if counts else 0
     print(f"  {name:8s}: {len(data):6d} images | {len(pids):4d} ids | "
           f"{len(cams)} cams | imgs/id min={min(counts)} max={max(counts)} avg={avg:.1f}")
-
 
 def main():
     parser = argparse.ArgumentParser()
@@ -50,7 +41,6 @@ def main():
     print("-" * 60)
     print(f"  junk (pid=-1) skipped -> train:{dm._train_junk} "
           f"query:{dm._query_junk} gallery:{dm._gallery_junk}")
-
 
 if __name__ == "__main__":
     main()

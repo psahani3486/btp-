@@ -1,12 +1,3 @@
-"""
-Train Phase 7: ResNet50-IBN-a + Unfrozen Differential-LR + Progressive GRL + Occlusion Supervision.
-Supports evaluation with Flip-TTA and k-Reciprocal Re-Ranking.
-
-Usage:
-    python scripts/train_phase7_dg.py --config configs/phase7_ibn_unfrozen_dg.yaml
-    python scripts/train_phase7_dg.py --config configs/phase7_ibn_unfrozen_dg.yaml --max-epochs 2 --max-iters 5
-"""
-
 import argparse
 import os
 import sys
@@ -22,7 +13,6 @@ from losses import build_id_loss, build_triplet_loss
 from trainers import (DomainDGTrainer, build_differential_optimizer,
                       build_scheduler)
 from evaluation import extract_features_tta, k_reciprocal_rerank, eval_market1501
-
 
 def main():
     p = argparse.ArgumentParser()
@@ -124,7 +114,6 @@ def main():
                     },
                 }, ckpt_path)
                 print(f"  -> Saved best checkpoint to {ckpt_path}")
-
 
 if __name__ == "__main__":
     main()

@@ -1,19 +1,3 @@
-"""
-Phase 1 training entry point: ResNet50 Re-ID baseline (ID loss only).
-
-Builds data -> model -> loss -> optimizer/scheduler, trains, evaluates with the
-Market-1501 protocol, saves a checkpoint, logs everything, and writes a
-retrieval-visualisation PNG.
-
-Usage:
-    # full run:
-    python scripts/train_phase1.py --config configs/phase1_baseline.yaml
-
-    # fast smoke test (2 epochs, few iters each) to verify the pipeline:
-    python scripts/train_phase1.py --config configs/phase1_baseline.yaml \
-        --epochs 2 --max-iters 20 --exp-name phase1_smoke
-"""
-
 import argparse
 import os
 import sys
@@ -30,7 +14,6 @@ from losses import build_id_loss, build_triplet_loss
 from trainers import Phase1Trainer, build_optimizer, build_scheduler
 from evaluation import evaluate
 
-
 def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument("--config", default="configs/phase1_baseline.yaml")
@@ -46,7 +29,6 @@ def parse_args():
                    help="path to a checkpoint to resume from (continues at "
                         "checkpoint epoch + 1 with the correct LR schedule).")
     return p.parse_args()
-
 
 def main():
     args = parse_args()
@@ -69,16 +51,13 @@ def main():
     logger.log(f"device = {device}  amp = {cfg['train']['use_amp']}  "
                f"sleep_prevented = {awake}")
 
-    # ---- data ----
     dm, loaders = build_dataloaders(cfg, verbose=True)
     num_classes = dm.num_train_pids
     logger.log(f"num_train_pids (classifier outputs) = {num_classes}")
 
-    # ---- model / loss / optim ----
     model = build_model(cfg, num_classes).to(device)
     id_loss = build_id_loss(cfg, num_classes)
 
-    # Optional triplet loss (Phase 2+): enabled when loss.triplet_weight > 0.
     triplet_weight = cfg.get("loss", {}).get("triplet_weight", 0.0)
     triplet_loss = build_triplet_loss(cfg) if triplet_weight > 0 else None
 
@@ -104,7 +83,6 @@ def main():
         triplet_loss=triplet_loss, triplet_weight=triplet_weight,
     )
 
-    # ---- training loop ----
     max_epochs = cfg["train"]["max_epochs"]
     eval_period = cfg["train"]["eval_period"]
     best_rank1 = -1.0
@@ -113,7 +91,6 @@ def main():
     ckpt_path = os.path.join(ckpt_dir, f"{cfg['exp_name']}.pth")
     last_path = os.path.join(ckpt_dir, f"{cfg['exp_name']}_last.pth")
 
-    # ---- optional resume ----
     start_epoch = 1
     if args.resume is not None:
         ckpt = torch.load(args.resume, map_location=device, weights_only=False)
@@ -121,8 +98,7 @@ def main():
         if "optimizer" in ckpt:
             optimizer.load_state_dict(ckpt["optimizer"])
         start_epoch = ckpt.get("epoch", 0) + 1
-        # Advance the LR scheduler to the resumed position so milestones/warmup
-        # stay aligned with the original schedule.
+
         for _ in range(start_epoch - 1):
             scheduler.step()
         best_rank1 = ckpt.get("metrics", {}).get("rank1", -1.0)
@@ -140,8 +116,6 @@ def main():
                    f"acc {stats['acc']:.4f} | lr {stats['lr']:.2e}")
         logger.log_epoch(epoch, **stats)
 
-        # Save a resumable "last" checkpoint every epoch (model + optimizer), so
-        # an interruption can be recovered with --resume.
         torch.save({"model": model.state_dict(),
                     "optimizer": optimizer.state_dict(),
                     "epoch": epoch,
@@ -168,7 +142,6 @@ def main():
                            ckpt_path)
                 logger.log(f"  saved checkpoint (best Rank-1) -> {ckpt_path}")
 
-    # ---- final eval + retrieval visualisation ----
     logger.log("Final evaluation + retrieval visualisation ...")
     res, cache = evaluate(model, loaders["query"], loaders["gallery"], device,
                           use_amp=cfg["train"]["use_amp"], return_cache=True)
@@ -183,7 +156,6 @@ def main():
 
     logger.set_final(res, ckpt_path)
     logger.log("Done.")
-
 
 if __name__ == "__main__":
     main()
